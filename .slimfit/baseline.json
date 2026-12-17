@@ -2,20 +2,30 @@
   "suites": {
     "moonbit": {
       "prod_lines": 1594,
-      "test_lines": 225,
-      "tests": 15,
+      "test_lines": 451,
+      "tests": 26,
       "failures": 0,
-      "test_seconds": 3.148,
-      "covered_lines": 265,
-      "uncovered_lines": 327
+      "test_seconds": 0.971,
+      "covered_lines": 432,
+      "uncovered_lines": 160
     }
   },
   "loosened": [],
   "kept": [],
+  "kept_spans": [
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 65,
+      "end": 143,
+      "hash": "905eb1e33fe46bb6",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"doctor answers its findings, exit 0\", \"--version names the binary…\", \"--help answers the manual's index\", \"a command there is not is refused: usage, exit 2\"): printing the answer and exiting with its code happen only in the spawned binary; what help() answers is Help::index/topic_help's, tested in help/help_test.mbt"
+    }
+  ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 327,
-      "test_seconds": 3.148
+      "uncovered_lines": 160,
+      "test_seconds": 0.971
     }
   }
 }
