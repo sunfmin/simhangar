@@ -489,40 +489,6 @@ pub fn Pool::discard(self : Pool, udid : String, command : Int32) -> Pool? {
 }
 
 ///|
-/// Of the simulators `simctl` lists, each `(udid, name, kind)`, those the
-/// pool named and does not hold: a lease killed between creating one and
-/// recording it, or a file deleted. Each joins the pool shut down, to
-/// reset: the pool, and the udids adopted.
-pub fn Pool::adopt(
-  self : Pool,
-  listed : Array[(String, String, Kind)],
-  now : Int64,
-) -> (Pool, Array[String]) {
-  let adopted = []
-  let devices = self.devices.iter().collect()
-  for simulator in listed {
-    let (udid, name, kind) = simulator
-    if name.has_prefix(named) &&
-      !devices.iter().any(device => device.udid == udid) {
-      devices.push({
-        udid,
-        name,
-        runtime: kind.runtime,
-        device_type: kind.device_type,
-        state: Off,
-        holder: None,
-        since: Some(now),
-        idle_for: idle_seconds,
-        dirty: true,
-        on: [],
-      })
-      adopted.push(udid)
-    }
-  }
-  ({ ..self, devices: FixedArray::from_array(devices), }, adopted)
-}
-
-///|
 /// The simulator `udid`, while `command` holds it.
 fn Pool::held(self : Pool, udid : String, command : Int32) -> Device? {
   for device in self.devices {

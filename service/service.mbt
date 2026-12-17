@@ -40,7 +40,7 @@ fn unreadable(why : String) -> @core.Answer {
   @core.Answer::refuse(
     PoolUnreadable,
     why,
-    "a newer simhangar may have written it: run `brew upgrade sunfmin/tap/simhangar`, then this again; if the newest does not read it either, delete the file while no lease runs: the next lease starts an empty pool and adopts the simulators named `simhangar …`",
+    "a newer simhangar may have written it: run `brew upgrade sunfmin/tap/simhangar`, then this again; if the newest does not read it either, delete the file while no lease runs: the next lease starts an empty pool, and `simhangar doctor` names the simulators the old one held",
   )
 }
 
@@ -491,6 +491,12 @@ async fn doctor() -> @core.Answer {
         }
     }
     let listed = listed()
+    for udid in @core.strays(pool, listed) {
+      findings.push({
+        finding: "`xcrun simctl` lists \{udid}, named by a pool of simhangar, and this pool does not hold it: another data directory's pool, or one this pool lost",
+        fix: "if no pool leases it (`XDG_DATA_HOME=<its data directory> simhangar status`), delete it: `xcrun simctl delete \{udid}`",
+      })
+    }
     for device in pool.devices {
       if !listed.iter().any(simulator => simulator.udid == device.udid) {
         findings.push({

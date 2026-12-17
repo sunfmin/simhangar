@@ -24,11 +24,11 @@ pub let most : Int32
 
 pub let named : String
 
-pub fn named_by_the_pool(Array[Listed]) -> Array[(String, String, Kind)]
-
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
 pub fn runtimes(@json.Json) -> Array[Runtime]
+
+pub fn strays(Pool, Array[Listed]) -> Array[String]
 
 pub fn version_of(String) -> FixedArray[Int32]?
 
@@ -155,7 +155,6 @@ pub(all) struct Pool {
   devices : FixedArray[Device]
   queue : FixedArray[Waiter]
 }
-pub fn Pool::adopt(Self, Array[(String, String, Kind)], Int64) -> (Self, Array[String])
 pub fn Pool::booting(Self, String, String, Kind, Int32) -> Self
 pub fn Pool::discard(Self, String, Int32) -> Self?
 pub fn Pool::empty() -> Self

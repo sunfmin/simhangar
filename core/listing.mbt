@@ -240,20 +240,15 @@ pub fn gone(
 }
 
 ///|
-/// The simulators of `listed` the pool may adopt, each `(udid, name,
-/// kind)`: named by the pool and available.
-pub fn named_by_the_pool(
-  listed : Array[Listed],
-) -> Array[(String, String, Kind)] {
+/// The simulators of `listed` a pool named that this pool does not hold:
+/// another pool's (another data directory's), or this one's, lost with its
+/// file or by a lease killed between creating one and recording it. No
+/// pool takes them: `doctor` names them.
+pub fn strays(pool : Pool, listed : Array[Listed]) -> Array[String] {
   listed
   .iter()
-  .filter(simulator => simulator.available && simulator.name.has_prefix(named))
-  .map(simulator => {
-    (
-      simulator.udid,
-      simulator.name,
-      { runtime: simulator.runtime, device_type: simulator.device_type, },
-    )
-  })
+  .filter(simulator => simulator.name.has_prefix(named) &&
+    !pool.devices.iter().any(device => device.udid == simulator.udid))
+  .map(simulator => simulator.udid)
   .collect()
 }

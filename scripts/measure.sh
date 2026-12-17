@@ -1,18 +1,20 @@
 #!/bin/sh
 # Measures simhangar's pool on this Mac, in a pool of its own: the time of a
-# lease that creates its simulator, of a trimmed boot, of a lease from a
-# simulator shut down and from an idle one, and of a release; and, 120 s
-# after the boot, the simulator's processes, their footprint summed (which
-# counts shared memory more than once), their CPU and its log lines in 30 s.
-# It deletes the simulators it made when it ends.
+# lease that creates its simulator, of a lease from a simulator shut down and
+# from an idle one, of a release, and of a trimmed boot; and, 120 s after a
+# restart (as tide-xcode's ADR 0043 measured, past a first boot's one-time
+# work), the simulator's processes, their footprint summed (which counts
+# shared memory more than once), their CPU and its log lines in 30 s. It
+# deletes the simulator it made when it ends.
 #
-#   scripts/measure.sh [<simhangar>] [iPhone|iPad|<device type>]
+#   scripts/measure.sh [<simhangar>] [iPhone|iPad|<device type>] [<runtime>]
 #
 # Prints one line of JSON. Run it on a quiet host: the numbers time the
 # simulator, and a loaded host boots slowly.
 set -eu
 bin=${1:-simhangar}
 device=${2:-iPhone}
+runtime=${3:-}
 pool=$(mktemp -d "${TMPDIR:-/tmp}/simhangar-measure.XXXXXX")
 sleep 7200 &
 holder=$!
@@ -32,7 +34,7 @@ field() { sed -n "s/.*\"$1\":\([^,}]*\).*/\1/p" | tr -d '"'; }
 now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
 
 lease() {
-    out=$("$bin" lease --device "$device" --holder "$holder")
+    out=$("$bin" lease --device "$device" ${runtime:+--runtime "$runtime"} --holder "$holder")
     printf '%s\n' "$out" | grep -q '"udid"' || { echo "lease failed: $out" >&2; exit 1; }
     printf '%s\n' "$out"
 }
@@ -57,6 +59,10 @@ leased=$(lease)
 udid=$(printf '%s\n' "$leased" | field udid)
 made="$udid"
 new_ms=$(printf '%s\n' "$leased" | field ms)
+"$bin" release "$udid" --idle 0 >/dev/null
+
+off=$(lease)
+off_ms=$(printf '%s\n' "$off" | field ms)
 
 sleep 120
 pids=$(processes "$udid")
@@ -85,9 +91,5 @@ xcrun simctl bootstatus "$udid" -b >/dev/null
 boot_ms=$(( $(now_ms) - start ))
 xcrun simctl shutdown "$udid"
 
-off=$(lease)
-off_ms=$(printf '%s\n' "$off" | field ms)
-"$bin" release "$udid" --idle 0 >/dev/null
-
-printf '{"device":"%s","udid":"%s","lease_new_ms":%s,"boot_ms":%s,"lease_off_ms":%s,"lease_idle_ms":%s,"release_ms":%s,"release_wall_ms":%s,"processes":%s,"footprint_bytes":%s,"cpu_percent":%s,"log_lines_30s":%s}\n' \
-    "$device" "$udid" "$new_ms" "$boot_ms" "$off_ms" "$idle_ms" "$release_said" "$release_ms" "$count" "$bytes" "$cpu" "$lines"
+printf '{"device":"%s","runtime":"%s","udid":"%s","lease_new_ms":%s,"boot_ms":%s,"lease_off_ms":%s,"lease_idle_ms":%s,"release_ms":%s,"release_wall_ms":%s,"processes":%s,"footprint_bytes":%s,"cpu_percent":%s,"log_lines_30s":%s}\n' \
+    "$device" "$(printf '%s\n' "$leased" | field runtime)" "$udid" "$new_ms" "$boot_ms" "$off_ms" "$idle_ms" "$release_said" "$release_ms" "$count" "$bytes" "$cpu" "$lines"

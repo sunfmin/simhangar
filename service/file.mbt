@@ -111,8 +111,7 @@ async fn[T] locked(change : async (@core.Pool) -> (@core.Pool, T)) -> T {
 ///|
 /// Settles `pool` now: frees the leases of holders that ended and drops
 /// waiters that ended, shuts down what is idle past its time, deletes a
-/// free simulator whose runtime is gone or replaced, and adopts those the
-/// pool named and lost. With `listing`, it asks `simctl` what it lists;
+/// free simulator whose runtime is gone or replaced. With `listing`, it asks `simctl` what it lists;
 /// without, only which processes run. Answers the pool, and the simulators
 /// it shut down and deleted.
 async fn settle(
@@ -120,19 +119,16 @@ async fn settle(
   listing~ : Bool,
 ) -> (@core.Pool, Array[String], Array[String]) {
   let dead = pool.pids().filter(pid => !alive(pid))
-  let (vanished, replaced, adoptable) = if listing {
+  let (vanished, replaced) = if listing {
     try {
-      let listed = listed()
-      let (vanished, replaced) = @core.gone(pool, listed, runtimes())
-      (vanished, replaced, @core.named_by_the_pool(listed))
+      @core.gone(pool, listed(), runtimes())
     } catch {
-      _ => ([], [], [])
+      _ => ([], [])
     }
   } else {
-    ([], [], [])
+    ([], [])
   }
   let (pool, settled) = pool.settle(now(), dead, vanished, replaced)
-  let (pool, _) = pool.adopt(adoptable, now())
   for udid in settled.off {
     shutdown(udid) catch {
       _ => ()

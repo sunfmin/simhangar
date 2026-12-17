@@ -88,17 +88,6 @@ fn Held::settle(
 }
 
 ///|
-fn Held::adopt(
-  self : Held,
-  listed : Array[(String, String, @core.Kind)],
-  now : Int64,
-) -> Array[String] {
-  let (pool, adopted) = self.pool.adopt(listed, now)
-  self.pool = pool
-  adopted
-}
-
-///|
 /// The pool with its first simulator `changed`.
 fn Held::change_first(
   self : Held,
@@ -287,21 +276,6 @@ test "a command changes no simulator it does not hold, nor a newer simhangar's" 
 }
 
 ///|
-test "a simulator the pool named and does not hold is adopted, shut down, to reset" {
-  let pool = pool(2)
-  create(pool, "A", iphone(), 10, 1)
-  let listed = [
-    ("A", "simhangar iPhone 18 Pro", iphone()),
-    ("L", "simhangar iPhone 18 Pro", iphone()),
-    ("P", "iPhone 18 Pro", iphone()),
-  ]
-  assert_eq(pool.adopt(listed, 100), ["L"])
-  assert_eq(pool.adopt(listed, 100), [])
-  assert_eq(held(pool), [("A", Leased), ("L", Off)])
-  assert_true(pool.pool.devices[1].dirty)
-}
-
-///|
 test "a failed simulator is discarded by the command that holds it" {
   let pool = pool(2)
   assert_eq(pool.lease(iphone(), 10, 100), @core.Lease::Create(off=[]))
@@ -351,4 +325,21 @@ test "the file reads back, past a newer simhangar's states and fields" {
     _ => None
   }
   assert_true(bad is None)
+}
+
+///|
+test "a simulator another pool named is a stray, never taken" {
+  let pool = pool(2)
+  create(pool, "A", iphone(), 10, 1)
+  let listed : Array[@core.Listed] = ["A", "L"].map(udid => {
+    udid,
+    name: "simhangar iPhone 18 Pro",
+    state: "Booted",
+    available: true,
+    runtime: iphone().runtime,
+    device_type: iphone().device_type,
+  })
+  listed.push({ ..listed[0], udid: "P", name: "iPhone 18 Pro" })
+  assert_eq(@core.strays(pool.pool, listed), ["L"])
+  assert_eq(held(pool), [("A", Leased)])
 }
