@@ -48,6 +48,7 @@ impl @help.Command for Cmd with fn help(self) {
             ("one", "One thing."),
             ("all", "Every thing."),
           ]),
+          @help.Arg::option("key", help="Which one.", field=Text, verbs=["one"]),
         ],
       )
   }
@@ -132,4 +133,55 @@ test "--help anywhere answers the page of the command it follows" {
   assert_eq(index, m.index())
   // After `--`, `--help` is a value, not a request for help.
   assert_true(m.parse(["fetch", "--", "--help"]) is Refused(_))
+}
+
+///|
+test "request reads each field as its argument declares it" {
+  let m = manual()
+  assert_eq(
+    m.request(Launch, ran(["launch", "7", "--tag", "a", "--tag", "b"])),
+    Ok({
+      "command": "launch",
+      "id": 7,
+      "mode": "fast",
+      "tag": ["a", "b"],
+      "token": null,
+      "dry_run": false,
+    }),
+  )
+  assert_eq(
+    m.request(
+      Launch,
+      ran(["launch", "7", "--mode", "slow", "--token", "s", "--dry-run"]),
+    ),
+    Ok({
+      "command": "launch",
+      "id": 7,
+      "mode": "slow",
+      "tag": [],
+      "token": "s",
+      "dry_run": true,
+    }),
+  )
+  assert_eq(
+    m.request(Launch, ran(["launch", "x"])),
+    Err("`<id>` is a whole number, not `x`"),
+  )
+}
+
+///|
+test "request takes a verb's own fields, and refuses one it lacks" {
+  let m = manual()
+  assert_eq(
+    m.request(Fetch, ran(["fetch", "one", "--key", "k"])),
+    Ok({ "command": "fetch", "verb": "one", "key": "k" }),
+  )
+  assert_eq(
+    m.request(Fetch, ran(["fetch", "all"])),
+    Ok({ "command": "fetch", "verb": "all" }),
+  )
+  assert_eq(
+    m.request(Fetch, ran(["fetch", "one"])),
+    Err("`t fetch one` takes `--key <key>`"),
+  )
 }
