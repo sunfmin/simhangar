@@ -401,6 +401,62 @@ async test "a release brings back a fresh photo library after a lease that had p
 }
 
 ///|
+async test "a release whose photo library cannot be restored is refused, and the simulator deleted" {
+  let exe = binary()
+  @scratch.with_dir("photos-fail", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let (_, leased, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+      "--needs",
+      "photos",
+    ])
+    let udid = text(leased, "udid")
+    // The fresh library cannot be copied beside the old one.
+    let data = "\{dir}/xcrun/devices/\{udid}/data"
+    chmod("555", data)
+    defer @async.protect_from_cancel(() => chmod("755", data))
+    let (code, refused, _) = answer_in(exe, dir, ["release", udid])
+    assert_eq(code, 5)
+    assert_eq(text(at(refused, "faults") |> first, "code"), "simulator_failed")
+    let (_, status, _) = answer_in(exe, dir, ["status"])
+    assert_eq(at(status, "devices"), Some([]))
+  })
+}
+
+///|
+async test "a lease of a simulator whose holder died brings back a fresh photo library" {
+  let exe = binary()
+  @scratch.with_dir("photos-dead", async fn(dir) {
+    let first = holder()
+    let (_, leased, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      first.to_string(),
+      "--needs",
+      "photos",
+    ])
+    let udid = text(leased, "udid")
+    let fresh = photos_in(dir, udid)
+    @fs.write_text("\{dir}/IMG_0002.JPG", "added")
+    xcrun_in(dir, ["simctl", "addmedia", udid, "\{dir}/IMG_0002.JPG"])
+    assert_eq(photos_in(dir, udid), ["IMG_0001.JPG", "IMG_0002.JPG"])
+    kill(first)
+    let second = holder()
+    defer @async.protect_from_cancel(() => kill(second))
+    let (_, again, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      second.to_string(),
+    ])
+    assert_eq((text(again, "udid"), text(again, "from")), (udid, "reset"))
+    assert_eq(photos_in(dir, udid), fresh)
+  })
+}
+
+///|
 async test "a release uninstalls the lease's apps but those kept, and resets the rest" {
   let exe = binary()
   @scratch.with_dir("release", async fn(dir) {

@@ -1,0 +1,22 @@
+{
+  "tree": "fdd2b1806e9f2e07331a03fcb2f5090c63fd45b0+2e6213387b7df514",
+  "picker": "codex:01a28667-8151-7092-974b-ce233cb90ed4:default",
+  "author": "claude-code:d696a398-61ad-5b4d-888f-a95fbb6704f4:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/simctl.mbt:290:6: replace code != 0 with false in restore_photos [m-90084ba3e939b771]",
+        "why": "The photo test exercises a successful restore, so silently accepting a failed copy or rename could survive.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/service.mbt:243:30: replace true with false in ready [m-c13e6eb5173881e1]",
+        "why": "The photo test uses an explicit release and does not check whether reclaiming a dead holder's simulator clears its photos.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 51
+}
