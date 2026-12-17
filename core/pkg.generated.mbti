@@ -24,6 +24,8 @@ pub let most : Int32
 
 pub let named : String
 
+pub fn newest(Array[Runtime]) -> Runtime?
+
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
 pub fn runtimes(@json.Json) -> Array[Runtime]
@@ -204,6 +206,7 @@ pub(all) struct Runtime {
   root : String
   types : FixedArray[DeviceType]
 }
+pub fn Runtime::plain(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Settled {

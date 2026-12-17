@@ -440,7 +440,7 @@ async fn doctor() -> @core.Answer {
   }
   try {
     let runtimes = runtimes()
-    match runtimes.get(0) {
+    match @core.newest(runtimes) {
       None =>
         findings.push({
           finding: "no iOS simulator runtime is installed",

@@ -4,7 +4,7 @@
 // replaced. The effect package runs `simctl` and passes its JSON in.
 
 ///|
-/// What every plain iOS runtime's identifier starts with.
+/// What every iOS runtime's identifier starts with.
 let ios_runtime : String = "com.apple.CoreSimulator.SimRuntime.iOS-"
 
 ///|
@@ -19,7 +19,9 @@ pub(all) struct DeviceType {
 
 ///|
 /// An iOS runtime installed: its identifier, its version, its root on this
-/// Mac and the iPhone and iPad device types it runs, as it lists them.
+/// Mac and the iPhone and iPad device types it runs, as it lists them. A
+/// plain one (`iOS-27-2`) runs a release's devices; one of a single device
+/// (`iOS-27-2-iPhone19-4`) beside it runs that device alone.
 #derive(Eq, Debug)
 pub(all) struct Runtime {
   identifier : String
@@ -42,15 +44,14 @@ pub(all) struct Listed {
 }
 
 ///|
-/// The version of a plain iOS runtime, `iOS-27-2` read as `[27, 2]`; none
-/// for any other runtime, one for a single device (`…-iPhone19-4`) among
-/// them.
+/// The version of an iOS runtime, `iOS-27-2` read as `[27, 2]`, as is one
+/// of a single device, `iOS-27-2-iPhone19-4`; none for any other runtime.
 pub fn version_of(identifier : String) -> FixedArray[Int32]? {
   guard identifier.strip_prefix(ios_runtime) is Some(rest) else { return None }
   let version = []
   for part in rest.split("-") {
     guard part.length() > 0 && part.iter().all(c => c >= '0' && c <= '9') else {
-      return None
+      break
     }
     version.push(@string.parse_int(part)) catch {
       _ => return None
@@ -64,8 +65,22 @@ pub fn version_of(identifier : String) -> FixedArray[Int32]? {
 }
 
 ///|
-/// The plain iOS runtimes of `simctl list -j runtimes available`, newest
-/// first, each with its iPhone and iPad device types.
+/// Whether `runtime` is plain, a release's, not one of a single device.
+pub fn Runtime::plain(self : Runtime) -> Bool {
+  self.identifier ==
+  ios_runtime + self.version.iter().map(part => part.to_string()).join("-")
+}
+
+///|
+/// The newest plain runtime of `runtimes`, as `runtimes` orders them.
+pub fn newest(runtimes : Array[Runtime]) -> Runtime? {
+  runtimes.iter().find_first(runtime => runtime.plain())
+}
+
+///|
+/// The iOS runtimes of `simctl list -j runtimes available`, newest first,
+/// a plain one before one of a single device of its version, each with its
+/// iPhone and iPad device types.
 pub fn runtimes(json : Json) -> Array[Runtime] {
   let runtimes = []
   guard json is Object({ "runtimes": Array(listed), .. }) else { return [] }
@@ -98,7 +113,12 @@ pub fn runtimes(json : Json) -> Array[Runtime] {
       types: FixedArray::from_array(types),
     })
   }
-  runtimes.sort_by((a, b) => compare(b.version, a.version))
+  runtimes.sort_by((a, b) => {
+    match compare(b.version, a.version) {
+      0 => b.plain().compare(a.plain())
+      order => order
+    }
+  })
   runtimes
 }
 
@@ -149,8 +169,8 @@ pub fn listed(json : Json) -> Array[Listed] {
 
 ///|
 /// The kind a lease of `device` on `runtime` asks for, and its device
-/// type's name: of the newest runtime when `runtime` is none, else the one
-/// whose identifier or version it is; `device` a family (`iPhone`, `iPad`),
+/// type's name: of the newest plain runtime when `runtime` is none, else the
+/// one whose identifier it is, or the plain one whose version it is; `device` a family (`iPhone`, `iPad`),
 /// whose first device type the runtime lists is taken, a device type's
 /// name, or its identifier. Else why none is.
 pub fn kind_of(
@@ -159,13 +179,17 @@ pub fn kind_of(
   runtime : String?,
 ) -> Result[(Kind, String), String] {
   let chosen = match runtime {
-    None => runtimes.get(0)
+    None => newest(runtimes)
     Some(asked) =>
       runtimes
       .iter()
       .find_first(runtime => {
         runtime.identifier == asked ||
-        runtime.version.iter().map(part => part.to_string()).join(".") == asked
+        (
+          runtime.plain() &&
+          runtime.version.iter().map(part => part.to_string()).join(".") ==
+          asked
+        )
       })
   }
   guard chosen is Some(chosen) else {

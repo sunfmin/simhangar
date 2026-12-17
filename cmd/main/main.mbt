@@ -85,7 +85,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "runtime",
-            help="The iOS runtime: its version (`27.2`) or its identifier; the newest installed when not given.",
+            help="The iOS runtime: its identifier, a single device's own (`…iOS-27-2-iPhone19-4`) among them, or its version (`27.2`) for the plain one; the newest plain one installed when not given.",
             value_name="RUNTIME",
             field=Optional(Text),
           ),
