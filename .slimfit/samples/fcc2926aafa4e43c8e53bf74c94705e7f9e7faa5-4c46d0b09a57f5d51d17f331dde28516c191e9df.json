@@ -1,0 +1,29 @@
+{
+  "tip": "fcc2926aafa4e43c8e53bf74c94705e7f9e7faa5",
+  "from": "4c46d0b09a57f5d51d17f331dde28516c191e9df",
+  "pool": 4,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "core/listing.mbt:189:27: replace && with || in kind_of [m-cb0052e934a13414]",
+        "outcome": "killed",
+        "at": "189:27"
+      },
+      {
+        "name": "core/listing.mbt:70:19: replace == with != in Runtime::plain [m-52815e464ae09a03]",
+        "outcome": "killed",
+        "at": "70:19"
+      },
+      {
+        "name": "core/listing.mbt:71:15: replace + with - in Runtime::plain [m-8c7fcdb62ae6c797]",
+        "outcome": "unviable",
+        "at": "71:15"
+      },
+      {
+        "name": "core/listing.mbt:190:74: replace == with != in kind_of [m-9e5096db378daffd]",
+        "outcome": "killed",
+        "at": "190:74"
+      }
+    ]
+  }
+}

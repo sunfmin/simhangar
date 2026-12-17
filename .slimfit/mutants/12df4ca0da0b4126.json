@@ -1,0 +1,7 @@
+{
+  "tree": "fcc2926aafa4e43c8e53bf74c94705e7f9e7faa5+d1fba762150c532c",
+  "picker": "codex:01a28537-ce15-7063-9b3c-e3353fc732be:default",
+  "author": "claude-code:5c3af1f5-0f7e-556c-a66a-182a754eb56a:opus",
+  "none": "The new test exercises all three buildable mutations through exact identifier, version, and default selection. String subtraction would fail to build.",
+  "added_lines": 22
+}
