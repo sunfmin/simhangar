@@ -47,9 +47,44 @@ async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
 async test "doctor answers its findings, exit 0" {
   let exe = binary()
   @scratch.with_dir("doctor", async fn(dir) {
+    factorium_in(dir, ["--slots", "2"])
     let (code, out, err) = answer_in(exe, dir, ["doctor"])
     assert_eq((code, err), (0, ""))
     assert_eq(out, { "findings": [] })
+  })
+}
+
+///|
+async test "doctor reads the resource factorium declares, not its queue" {
+  let exe = binary()
+  @scratch.with_dir("doctor-resource", async fn(dir) {
+    let findings = async fn(extra : Map[String, String]) -> Json {
+      let (code, out, err) = answer_in(exe, dir, ["doctor"], extra~)
+      assert_eq((code, err), (0, ""))
+      out
+    }
+    assert_eq(findings({}), {
+      "findings": [
+        {
+          "finding": "factorium declares no resource `simhangar`, which mirrors the pool's limit of 2",
+          "fix": "factorium settings --resource simhangar --slots 2 --note 'the pool of simhangar'",
+        },
+      ],
+    })
+    factorium_in(dir, ["--slots", "2", "--note", "the pool of simhangar"])
+    assert_eq(findings({}), { "findings": [] })
+    factorium_in(dir, ["--slots", "1"])
+    assert_eq(findings({}), {
+      "findings": [
+        {
+          "finding": "factorium's resource `simhangar` has 1 slots, and the pool's limit is 2",
+          "fix": "factorium settings --resource simhangar --slots 2, or `simhangar limit 1`",
+        },
+      ],
+    })
+    // A worker is refused factorium's settings, and so its fix: the check
+    // is the owner's.
+    assert_eq(findings({ "FACTORIUM_WORKER": "a worker" }), { "findings": [] })
   })
 }
 
@@ -128,7 +163,25 @@ fn env_in(dir : String) -> Map[String, String] {
     "XDG_DATA_HOME": "\{dir}/data",
     "SIMHANGAR_STORE_ROOT": "\{dir}/store",
     "FAKE_XCRUN_STATE": "\{dir}/xcrun",
+    "FAKE_FACTORIUM_STATE": "\{dir}/factorium",
   }
+}
+
+///|
+/// The stand-in of `factorium` itself, run in `dir`: `settings --resource
+/// simhangar` with `args`, as the owner declares the resource.
+async fn factorium_in(dir : String, args : Array[String]) -> Unit {
+  let repo = @env.current_dir().unwrap_or(".")
+  @process.run(
+    "\{repo}/tests/standins/factorium",
+    ["settings", "--resource", "simhangar"] + args,
+    extra_env=env_in(dir),
+    inherit_env=false,
+    stdin=Empty,
+    stdout=Discard,
+    stderr=Discard,
+  )
+  |> ignore
 }
 
 ///|

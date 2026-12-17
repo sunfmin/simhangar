@@ -64,6 +64,33 @@ name = "listapps-unknown"
 args = ["simctl", "listapps", "00000000-0000-0000-0000-00000000dead"]
 env = { FAKE_XCRUN_STATE = "state" }
 
+
+# `factorium settings --resource`, as simhangar's doctor reads it. Each case
+# runs through tests/standins/factorium-shape, which keeps of an answer only
+# what simhangar reads. A case changes nothing: it reads, and declares
+# nothing.
+[[standin]]
+name = "factorium"
+run = ["tests/standins/factorium-shape", "tests/standins/factorium"]
+real = ["tests/standins/factorium-shape", "factorium"]
+needs = "factorium, with a resource declared, run outside a worker"
+version = ["factorium", "--version"]
+faults = ["guarded"]
+fault_env = "FACTORIUM_WORKER"
+
+[[standin.case]]
+name = "declared"
+dir = "tests/contract/factorium-declared"
+args = ["settings", "--resource", "simhangar"]
+env = { FAKE_FACTORIUM_STATE = "state" }
+
+[[standin.case]]
+name = "guarded"
+fault = "guarded"
+dir = "tests/contract/factorium-declared"
+args = ["settings", "--resource", "simhangar"]
+env = { FAKE_FACTORIUM_STATE = "state", FACTORIUM_WORKER = "a worker" }
+
 # The promises of the ADRs, each with the tests that break when it does. A
 # step of the pool runs alone, under the exclusive lock of its file, so no
 # order of two simhangars interleaves within one: the tests' order is the

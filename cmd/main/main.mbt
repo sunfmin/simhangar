@@ -186,7 +186,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Says whether this Mac can run the pool: reads everything, changes nothing.
           #|
-          #|It checks that `xcrun simctl` runs, that an iOS runtime is installed, new enough (18.5) for a trim to outlast a reboot, that the pool's file reads, that each simulator it holds is still listed, and, where `factorium` is on `PATH`, that its resource `simhangar` has as many slots as the pool's limit. Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
+          #|It checks that `xcrun simctl` runs, that an iOS runtime is installed, new enough (18.5) for a trim to outlast a reboot, that the pool's file reads, that each simulator it holds is still listed, and, where `factorium` is on `PATH`, that its resource `simhangar`, as `factorium settings --resource` declares it, has as many slots as the pool's limit (in a factorium worker, refused those settings, it is not checked). Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
         ),
       )
     Reap =>
