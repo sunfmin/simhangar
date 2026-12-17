@@ -1,0 +1,30 @@
+// tide-cli skeleton 35, a2d6df53bbb963d6: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+import {
+  "simhangar/core",
+  "simhangar/help",
+  "simhangar/output",
+  "simhangar/service",
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+} for "wbtest"
+
+pkgtype(kind: "executable")
+
+// `--version`, stamped from moon.mod and git into version.mbt.
+
+options(
+  "pre-build": [
+    {
+      "input": "../../moon.mod",
+      "output": "version.mbt",
+      "command": "sh scripts/version.sh $input $output",
+    },
+  ],
+)

@@ -1,0 +1,6 @@
+// tide-cli skeleton 35, c37659dede06224d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// The effect package: `handle` reads the world, asks the core what to do,
+// and does it.
+import {
+  "simhangar/core",
+}
