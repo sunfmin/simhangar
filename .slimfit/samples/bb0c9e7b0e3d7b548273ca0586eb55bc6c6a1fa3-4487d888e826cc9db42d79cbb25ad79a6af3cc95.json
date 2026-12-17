@@ -1,0 +1,34 @@
+{
+  "tip": "bb0c9e7b0e3d7b548273ca0586eb55bc6c6a1fa3",
+  "from": "4487d888e826cc9db42d79cbb25ad79a6af3cc95",
+  "pool": 349,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "trim/trim.mbt:197:8: replace rest.has_prefix(\"<key>\") with false in store_entries [m-4222be91b47962b6]",
+        "outcome": "killed",
+        "at": "197:8"
+      },
+      {
+        "name": "core/pool.mbt:226:73: replace true with false in Pool::settle [m-f1f0b00d6f92639e]",
+        "outcome": "killed",
+        "at": "226:73"
+      },
+      {
+        "name": "core/pool_json.mbt:150:6: replace int.to_double() == number with true in whole [m-451f7c03e424fde5]",
+        "outcome": "survived",
+        "at": "150:6"
+      },
+      {
+        "name": "core/listing.mbt:124:35: replace && with || in listed [m-eb4821024a369e6c]",
+        "outcome": "unviable",
+        "at": "124:35"
+      },
+      {
+        "name": "core/listing.mbt:81:12: replace kind is Object(kind) && kind.get(\"identifier\") is Some(String(identifier)) && kind.get(\"name\") is Some(String(name)) && kind.get(\"productFamily\") is Some(String(\"iPhone\" | \"iPad\" as family)) with true in runtimes [m-a07651baf93f6584]",
+        "outcome": "unviable",
+        "at": "81:12"
+      }
+    ]
+  }
+}

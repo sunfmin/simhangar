@@ -360,3 +360,51 @@ test "a simulator of an older runtime still installed stays; one simctl lists un
   })
   assert_eq(@core.gone(pool.pool, listed), (["C"], ["B"]))
 }
+
+///|
+test "a simulator shut down counts against no limit: none idle is shut down for it" {
+  let pool = pool(2)
+  create(pool, "A", iphone(), 10, 1)
+  create(pool, "B", kind("iPhone-17"), 11, 1)
+  pool.releasing("A", 20) |> ignore
+  pool.release("A", 20, 100, 10) |> ignore
+  pool.releasing("B", 21) |> ignore
+  pool.release("B", 21, 100, 600) |> ignore
+  assert_eq(pool.settle(200, [], [], []), { off: ["A"], deleted: [], })
+  assert_eq(pool.lease(ipad(), 12, 201), @core.Lease::Create(off=[]))
+  assert_eq(held(pool), [("A", Off), ("B", Idle)])
+}
+
+///|
+test "a number of the file that is not whole is read as none" {
+  let read : @core.Pool = @json.from_json(
+    @json.parse(
+      (
+        #|{"devices": [{"udid": "N", "runtime": "r", "device_type": "t",
+        #|  "state": "idle", "holder": 9.5, "idle_for": 30.5}]}
+      ),
+    ),
+  )
+  assert_eq(read.devices[0].holder, None)
+  assert_eq(read.devices[0].idle_for, 600)
+  let bad : @core.Pool? = Some(@json.from_json(@json.parse("{\"limit\": 1.5}"))) catch {
+    _ => None
+  }
+  assert_true(bad is None)
+}
+
+///|
+test "the runtimes are newest first, by every part of their version" {
+  let json = @json.parse(
+    (
+      #|{"runtimes": [
+      #|  {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-2"},
+      #|  {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-4"},
+      #|  {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3"}]}
+    ),
+  )
+  assert_eq(@core.runtimes(json).map(runtime => runtime.identifier), [
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-4",
+  ])
+}

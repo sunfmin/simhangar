@@ -431,6 +431,59 @@ async test "a simulator that does not boot is deleted, and the lease refused" {
 }
 
 ///|
+async test "a boot slower than --boot-within deletes the simulator, and the lease is refused" {
+  let exe = binary()
+  @scratch.with_dir("slow", async fn(dir) {
+    let (code, refused, _) = answer_in(exe, dir, ["lease", "--boot-within", "0"])
+    assert_eq(code, 5)
+    assert_true(
+      text(refused, "error").contains("did not finish booting within 0s"),
+      msg=refused.stringify(),
+    )
+    assert_eq(@fs.readdir("\{dir}/xcrun/devices"), [])
+  })
+}
+
+///|
+/// Sets the mode of `path` to `mode`.
+async fn chmod(mode : String, path : String) -> Unit {
+  @process.run("/bin/chmod", [mode, path]) |> ignore
+}
+
+///|
+async test "a need whose services stay disabled is refused, and the simulator put back idle" {
+  let exe = binary()
+  @scratch.with_dir("stays-off", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let (_, leased, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+    ])
+    let udid = text(leased, "udid")
+    answer_in(exe, dir, ["release", udid, "--idle", "600"]) |> ignore
+    // The stand-in cannot enable a service of a store it cannot write.
+    let disabled = "\{dir}/xcrun/devices/\{udid}/disabled"
+    chmod("555", disabled)
+    defer @async.protect_from_cancel(() => chmod("755", disabled))
+    let (code, refused, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+      "--needs",
+      "push",
+    ])
+    assert_eq(code, 6, msg=refused.stringify())
+    assert_eq(text(at(refused, "faults") |> first, "code"), "needs_off")
+    assert_true(text(refused, "error").contains("com.apple.apsd"))
+    let (_, status, _) = answer_in(exe, dir, ["status"])
+    let device = at(status, "devices") |> first
+    assert_eq((text(device, "udid"), text(device, "state")), (udid, "idle"))
+  })
+}
+
+///|
 async test "the limit is read, set with the line that undoes it, and refused out of bounds" {
   let exe = binary()
   @scratch.with_dir("limit", async fn(dir) {

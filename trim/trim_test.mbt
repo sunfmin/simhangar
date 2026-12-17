@@ -105,3 +105,15 @@ test "the disable store keeps every other entry, and is written the same twice" 
   assert_eq(@trim.trimmed_store(written), written)
   assert_eq(@trim.store_entries(@trim.trimmed_store("")).length(), 204)
 }
+
+///|
+test "each name `--needs` takes is listed once" {
+  let names = @trim.names()
+  let once = []
+  for name in names {
+    if !once.contains(name) {
+      once.push(name)
+    }
+  }
+  assert_eq(names, once)
+}
