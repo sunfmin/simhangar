@@ -90,25 +90,26 @@ pub(all) enum State {
 }
 
 ///|
-/// One simulator of the pool, as the file and `status` hold it.
+/// One simulator of the pool, as the file and `status` hold it: a value,
+/// each decision answering the pool changed.
 #derive(Eq, Debug)
 pub(all) struct Device {
   udid : String
   name : String
   runtime : String
   device_type : String
-  mut state : State
+  state : State
   /// While booting or leased, the process it is leased to: the lease or
   /// the release at work on it, between the two its holder.
-  mut holder : Int32?
+  holder : Int32?
   /// When it became idle or was shut down, in seconds since the epoch.
-  mut since : Int64?
+  since : Int64?
   /// How long it stays idle before it is shut down, in seconds.
-  mut idle_for : Int32
+  idle_for : Int32
   /// Its holder died before releasing it: the next lease resets it first.
-  mut dirty : Bool
+  dirty : Bool
   /// The services its lease turned on, which its release turns off.
-  mut on : FixedArray[String]
+  on : FixedArray[String]
 }
 
 ///|
@@ -124,15 +125,22 @@ pub(all) struct Waiter {
 /// made, and the leases waiting, first first.
 #derive(Eq, Debug)
 pub(all) struct Pool {
-  mut limit : Limit
-  mut devices : FixedArray[Device]
-  mut queue : FixedArray[Waiter]
+  limit : Limit
+  devices : FixedArray[Device]
+  queue : FixedArray[Waiter]
 }
 
 ///|
 /// An empty pool of the default limit.
+/// An empty pool of the default limit.
 pub fn Pool::empty() -> Pool {
   { limit: Limit::new(2), devices: [], queue: [], }
+}
+
+///|
+/// The pool with `limit`.
+pub fn Pool::limited(self : Pool, limit : Limit) -> Pool {
+  { ..self, limit, }
 }
 
 ///|
@@ -207,36 +215,25 @@ pub fn Pool::settle(
   dead : Array[Int32],
   vanished : Array[String],
   replaced : Array[String],
-) -> Settled {
-  self.queue = FixedArray::from_iter(
-    self.queue.iter().filter(waiter => !dead.contains(waiter.pid)),
-  )
+) -> (Pool, Settled) {
   let off = []
   let deleted = []
   let kept = []
   for device in self.devices {
     let died = device.holder is Some(pid) && dead.contains(pid)
-    match device.state {
-      Leased if died => {
-        device.state = Idle
-        device.holder = None
-        device.since = Some(now)
-        device.dirty = true
-      }
+    let device = match device.state {
+      Leased if died =>
+        { ..device, state: Idle, holder: None, since: Some(now), dirty: true, }
       Booting if died => {
-        device.state = Off
-        device.holder = None
-        device.since = Some(now)
-        device.dirty = true
         off.push(device.udid)
+        { ..device, state: Off, holder: None, since: Some(now), dirty: true, }
       }
       Idle if device.since is Some(since) &&
         since + device.idle_for.to_int64() <= now => {
-        device.state = Off
-        device.since = Some(now)
         off.push(device.udid)
+        { ..device, state: Off, since: Some(now), }
       }
-      _ => ()
+      _ => device
     }
     if vanished.contains(device.udid) && !(device.state is Newer(_)) {
       continue
@@ -247,13 +244,20 @@ pub fn Pool::settle(
     }
     kept.push(device)
   }
-  self.devices = FixedArray::from_array(kept)
-  {
-    off: FixedArray::from_iter(
-      off.iter().filter(udid => !deleted.contains(udid)),
-    ),
-    deleted: FixedArray::from_array(deleted),
-  }
+  let queue = self.queue.iter().filter(waiter => !dead.contains(waiter.pid))
+  (
+    {
+      ..self,
+      devices: FixedArray::from_array(kept),
+      queue: FixedArray::from_iter(queue),
+    },
+    {
+      off: FixedArray::from_iter(
+        off.iter().filter(udid => !deleted.contains(udid)),
+      ),
+      deleted: FixedArray::from_array(deleted),
+    },
+  )
 }
 
 ///|
@@ -269,7 +273,7 @@ pub fn Pool::lease(
   kind : Kind,
   command : Int32,
   now : Int64,
-) -> Lease {
+) -> (Pool, Lease) {
   let mut ahead : Int32? = None
   for at, waiter in self.queue {
     if waiter.pid == command && ahead is None {
@@ -281,53 +285,69 @@ pub fn Pool::lease(
     None => self.queue.is_empty()
   }
   if !first || self.in_use() >= self.limit.get() {
-    match ahead {
-      Some(at) => return Wait(ahead=at)
+    return match ahead {
+      Some(at) => (self, Wait(ahead=at))
       None => {
-        let ahead = self.queue.length()
-        self.queue = FixedArray::from_iter(
-          self.queue.iter().concat([{ pid: command, since: now, }].iter()),
+        let queue = self.queue
+          .iter()
+          .concat([{ pid: command, since: now, }].iter())
+        (
+          { ..self, queue: FixedArray::from_iter(queue), },
+          Wait(ahead=self.queue.length()),
         )
-        return Wait(ahead~)
       }
     }
   }
-  if ahead is Some(_) {
-    self.queue = FixedArray::from_iter(
+  let pool = {
+    ..self,
+    queue: FixedArray::from_iter(
       self.queue.iter().filter(waiter => waiter.pid != command),
-    )
+    ),
   }
   for dirty in [false, true] {
-    for device in self.devices {
+    for device in pool.devices {
       if device.state is Idle && device.is_of(kind) && device.dirty == dirty {
-        device.state = Leased
-        device.holder = Some(command)
-        device.since = None
-        return if dirty { Reset(device.udid) } else { Ready(device.udid) }
+        let taken = pool.replace(device.udid, {
+          ..device,
+          state: Leased,
+          holder: Some(command),
+          since: None,
+        })
+        return (
+          taken,
+          if dirty {
+            Reset(device.udid)
+          } else {
+            Ready(device.udid)
+          },
+        )
       }
     }
   }
-  let off = self.make_room(now)
-  for device in self.devices {
+  let (pool, off) = pool.make_room(now)
+  for device in pool.devices {
     if device.state is Off && device.is_of(kind) {
-      device.state = Booting
-      device.holder = Some(command)
-      device.since = None
-      return Boot(
-        device.udid,
-        reset=device.dirty,
-        off=FixedArray::from_array(off),
+      let taken = pool.replace(device.udid, {
+        ..device,
+        state: Booting,
+        holder: Some(command),
+        since: None,
+      })
+      return (
+        taken,
+        Boot(device.udid, reset=device.dirty, off=FixedArray::from_array(off)),
       )
     }
   }
-  Create(off=FixedArray::from_array(off))
+  (pool, Create(off=FixedArray::from_array(off)))
 }
 
 ///|
 /// Shuts down idle simulators, oldest first, until those booted (booting,
-/// leased or idle) are fewer than the limit: their udids.
-fn Pool::make_room(self : Pool, now : Int64) -> Array[String] {
+/// leased or idle) are fewer than the limit: the pool, and their udids.
+fn Pool::make_room(self : Pool, now : Int64) -> (Pool, Array[String]) {
   let off = []
+  let mut pool = self
   let mut booted = 0
   for device in self.devices {
     if device.state is (Booting | Leased | Idle) {
@@ -336,7 +356,7 @@ fn Pool::make_room(self : Pool, now : Int64) -> Array[String] {
   }
   while booted >= self.limit.get() {
     let mut oldest : Device? = None
-    for device in self.devices {
+    for device in pool.devices {
       if device.state is Idle {
         match oldest {
           Some(other) if other.since.unwrap_or(0) <= device.since.unwrap_or(0) =>
@@ -346,156 +366,164 @@ fn Pool::make_room(self : Pool, now : Int64) -> Array[String] {
       }
     }
     guard oldest is Some(device) else { break }
-    device.state = Off
-    device.since = Some(now)
+    pool = pool.replace(device.udid, { ..device, state: Off, since: Some(now), })
     off.push(device.udid)
     booted -= 1
   }
-  off
+  (pool, off)
 }
 
 ///|
-/// Adds the simulator the lease `command` just created, `name`d, of `kind`,
-/// booting.
+/// The pool with the simulator `changed` in place of the one of `udid`.
+fn Pool::replace(self : Pool, udid : String, changed : Device) -> Pool {
+  let devices = self.devices
+    .iter()
+    .map(device => if device.udid == udid { changed } else { device })
+  { ..self, devices: FixedArray::from_iter(devices), }
+}
+
+///|
+/// The pool with the simulator the lease `command` just created, `name`d,
+/// of `kind`, booting.
 pub fn Pool::booting(
   self : Pool,
   udid : String,
   name : String,
   kind : Kind,
   command : Int32,
-) -> Unit {
-  self.devices = FixedArray::from_iter(
-    self.devices
-    .iter()
-    .concat(
-      [
-        {
-          udid,
-          name,
-          runtime: kind.runtime,
-          device_type: kind.device_type,
-          state: Booting,
-          holder: Some(command),
-          since: None,
-          idle_for: idle_seconds,
-          dirty: false,
-          on: [],
-        },
-      ].iter(),
-    ),
-  )
+) -> Pool {
+  let device : Device = {
+    udid,
+    name,
+    runtime: kind.runtime,
+    device_type: kind.device_type,
+    state: Booting,
+    holder: Some(command),
+    since: None,
+    idle_for: idle_seconds,
+    dirty: false,
+    on: [],
+  }
+  {
+    ..self,
+    devices: FixedArray::from_iter(self.devices.iter().concat([device].iter())),
+  }
 }
 
 ///|
-/// Hands `udid`, booted, trimmed and reset by the lease `command`, to
-/// `holder`, with the services it turned on: false, and nothing changed,
-/// when `command` no longer holds it.
+/// The pool with `udid`, booted, trimmed and reset by the lease `command`,
+/// handed to `holder`, with the services it turned on: none, when `command`
+/// no longer holds it.
 pub fn Pool::leased(
   self : Pool,
   udid : String,
   command : Int32,
   holder : Int32,
   on : Array[String],
-) -> Bool {
-  guard self.held(udid, command) is Some(device) else { return false }
-  device.state = Leased
-  device.holder = Some(holder)
-  device.dirty = false
-  device.on = FixedArray::from_array(on)
-  true
+) -> Pool? {
+  guard self.held(udid, command) is Some(device) else { return None }
+  Some(
+    self.replace(udid, {
+      ..device,
+      state: Leased,
+      holder: Some(holder),
+      dirty: false,
+      on: FixedArray::from_array(on),
+    }),
+  )
 }
 
 ///|
-/// Takes `udid` over from its holder for the release `command`: the
-/// services its lease turned on; none when the pool holds no lease of it.
+/// The pool with `udid` taken over from its holder by the release
+/// `command`, and the services its lease turned on: none when the pool
+/// holds no lease of it.
 pub fn Pool::releasing(
   self : Pool,
   udid : String,
   command : Int32,
-) -> Array[String]? {
+) -> (Pool, Array[String])? {
   for device in self.devices {
     if device.udid == udid && device.state is Leased {
-      device.holder = Some(command)
-      return Some(device.on.iter().collect())
+      return Some(
+        (
+          self.replace(udid, { ..device, holder: Some(command), }),
+          device.on.iter().collect(),
+        ),
+      )
     }
   }
   None
 }
 
 ///|
-/// Marks `udid`, reset by the release `command`, idle from `now` for
-/// `idle_for` seconds: false, and nothing changed, when `command` no
-/// longer holds it.
+/// The pool with `udid`, reset by the release `command`, idle from `now`
+/// for `idle_for` seconds: none when `command` no longer holds it.
 pub fn Pool::release(
   self : Pool,
   udid : String,
   command : Int32,
   now : Int64,
   idle_for : Int32,
-) -> Bool {
-  guard self.held(udid, command) is Some(device) else { return false }
-  device.state = Idle
-  device.holder = None
-  device.since = Some(now)
-  device.idle_for = idle_for
-  device.dirty = false
-  device.on = []
-  true
+) -> Pool? {
+  guard self.held(udid, command) is Some(device) else { return None }
+  Some(
+    self.replace(udid, {
+      ..device,
+      state: Idle,
+      holder: None,
+      since: Some(now),
+      idle_for,
+      dirty: false,
+      on: [],
+    }),
+  )
 }
 
 ///|
-/// Drops `udid`, which failed its boot or its reset, from the pool:
-/// whether `command` still held it, and so is to delete it.
-pub fn Pool::discard(self : Pool, udid : String, command : Int32) -> Bool {
-  guard self.held(udid, command) is Some(_) else { return false }
-  self.devices = FixedArray::from_iter(
-    self.devices.iter().filter(device => device.udid != udid),
-  )
-  true
+/// The pool without `udid`, which failed its boot or its reset: none when
+/// `command` no longer holds it, which then is not to delete it.
+pub fn Pool::discard(self : Pool, udid : String, command : Int32) -> Pool? {
+  guard self.held(udid, command) is Some(_) else { return None }
+  let devices = self.devices.iter().filter(device => device.udid != udid)
+  Some({ ..self, devices: FixedArray::from_iter(devices), })
 }
 
 ///|
 /// Of the simulators `simctl` lists, each `(udid, name, kind)`, those the
 /// pool named and does not hold: a lease killed between creating one and
-/// recording it, or a file deleted. Each joins the pool shut down, to reset.
+/// recording it, or a file deleted. Each joins the pool shut down, to
+/// reset: the pool, and the udids adopted.
 pub fn Pool::adopt(
   self : Pool,
   listed : Array[(String, String, Kind)],
   now : Int64,
-) -> Array[String] {
+) -> (Pool, Array[String]) {
   let adopted = []
+  let devices = self.devices.iter().collect()
   for simulator in listed {
     let (udid, name, kind) = simulator
     if name.has_prefix(named) &&
-      !self.devices.iter().any(device => device.udid == udid) {
-      self.devices = FixedArray::from_iter(
-        self.devices
-        .iter()
-        .concat(
-          [
-            {
-              udid,
-              name,
-              runtime: kind.runtime,
-              device_type: kind.device_type,
-              state: Off,
-              holder: None,
-              since: Some(now),
-              idle_for: idle_seconds,
-              dirty: true,
-              on: [],
-            },
-          ].iter(),
-        ),
-      )
+      !devices.iter().any(device => device.udid == udid) {
+      devices.push({
+        udid,
+        name,
+        runtime: kind.runtime,
+        device_type: kind.device_type,
+        state: Off,
+        holder: None,
+        since: Some(now),
+        idle_for: idle_seconds,
+        dirty: true,
+        on: [],
+      })
       adopted.push(udid)
     }
   }
-  adopted
+  ({ ..self, devices: FixedArray::from_array(devices), }, adopted)
 }
 
 ///|
-/// The simulator `udid`, to change, while `command` holds it.
+/// The simulator `udid`, while `command` holds it.
 fn Pool::held(self : Pool, udid : String, command : Int32) -> Device? {
   for device in self.devices {
     if device.udid == udid &&

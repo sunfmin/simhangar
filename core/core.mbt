@@ -1,5 +1,3 @@
-// tide-cli skeleton 35, 2d67565b1b9866b5: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-
 ///|
 /// The binary's name, as its messages write it.
 pub let binary : String = "simhangar"
@@ -18,18 +16,44 @@ pub(all) struct Finding {
 pub(all) enum Refusal {
   /// The arguments do not parse.
   Usage
+  /// A need names no feature.
+  UnknownNeed
+  /// No runtime or device type is the one asked for.
+  NoSimulator
+  /// `simctl` failed.
+  SimulatorFailed
+  /// A need's services did not come on.
+  NeedsOff
+  /// The pool holds no lease of the simulator.
+  NotLeased
+  /// The pool's file does not read.
+  PoolUnreadable
 }
 
 ///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
-  [Usage]
+  [
+    Usage,
+    UnknownNeed,
+    NoSimulator,
+    SimulatorFailed,
+    NeedsOff,
+    NotLeased,
+    PoolUnreadable,
+  ]
 }
 
 ///|
 pub impl @help.Table for Refusal with fn code(self) {
   match self {
     Usage => "usage"
+    UnknownNeed => "unknown_need"
+    NoSimulator => "no_simulator"
+    SimulatorFailed => "simulator_failed"
+    NeedsOff => "needs_off"
+    NotLeased => "not_leased"
+    PoolUnreadable => "pool_unreadable"
   }
 }
 
@@ -38,6 +62,18 @@ pub impl @help.Table for Refusal with fn help(self) {
   match self {
     Usage =>
       "The arguments do not parse: the message names what is wrong, and the command's `--help` says what it takes."
+    UnknownNeed =>
+      "A `--needs` names no feature: the message names it, and the fix every name a lease takes."
+    NoSimulator =>
+      "No installed iOS runtime, or no iPhone or iPad device type of it, is the one asked for: the fix names those `xcrun simctl` lists, or how to install a runtime."
+    SimulatorFailed =>
+      "`xcrun simctl` failed to create, boot, reset or shut down a simulator: the message holds what it said. A simulator that failed its boot or its reset was deleted, and the next lease makes one in its place."
+    NeedsOff =>
+      "A need's services were still disabled once the lease had turned them on: the message names them. The simulator was released, reset, to the pool."
+    NotLeased =>
+      "The pool holds no lease of that udid: it was released already, or never leased, or its holder ended and the pool freed it."
+    PoolUnreadable =>
+      "The pool's file does not read, or its directory cannot be written: the message names the file. A newer simhangar's file reads in an older one, unless it is broken."
   }
 }
 
@@ -51,11 +87,61 @@ pub(all) struct Fault {
 }
 
 ///|
+/// How a lease had its simulator.
+#derive(Eq, Debug)
+pub(all) enum Origin {
+  /// Idle, reset at its release.
+  WasIdle
+  /// Idle, its holder dead: reset by the lease.
+  WasReset
+  /// Kept shut down, booted again.
+  WasOff
+  /// Created, and booted trimmed.
+  Created
+}
+
+///|
+/// Whether one feature a lease needs answers: the services of it still
+/// disabled, none when it is on.
+#derive(Eq, Debug)
+pub(all) struct Need {
+  feature : String
+  off : FixedArray[String]
+}
+
+///|
 /// What a command answers: the one JSON object it prints. Its lists are
 /// `FixedArray`s: `moon prove` 0.1.20261207 cannot read an `Array` in an
 /// enum's payload.
 #derive(Eq, Debug)
 pub(all) enum Answer {
+  /// `lease`'s answer.
+  Leased(
+    udid~ : String,
+    name~ : String,
+    device_type~ : String,
+    runtime~ : String,
+    from~ : Origin,
+    needs~ : FixedArray[Need],
+    turned_on~ : FixedArray[String],
+    untrimmed~ : FixedArray[String],
+    ms~ : Int32,
+  )
+  /// `release`'s answer.
+  Released(
+    released~ : String,
+    uninstalled~ : FixedArray[String],
+    kept~ : FixedArray[String],
+    turned_off~ : FixedArray[String],
+    ms~ : Int32,
+  )
+  /// `status`'s answer: the pool.
+  Status(Pool)
+  /// `limit`'s answer: the limit, and with a count whether it changed and
+  /// the line that puts it back.
+  Limited(limit~ : Int32, changed~ : Bool?, undo~ : String?)
+  /// `reap`'s answer.
+  Reaped(shut_down~ : FixedArray[String], deleted~ : FixedArray[String])
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
   /// A refusal, naming every fault at once.
@@ -95,6 +181,12 @@ pub fn Refusal::exit_code(
 } {
   match self {
     Usage => ExitCode::new(2)
+    UnknownNeed => ExitCode::new(3)
+    NoSimulator => ExitCode::new(4)
+    SimulatorFailed => ExitCode::new(5)
+    NeedsOff => ExitCode::new(6)
+    NotLeased => ExitCode::new(7)
+    PoolUnreadable => ExitCode::new(8)
   }
 }
 

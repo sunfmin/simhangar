@@ -1,5 +1,3 @@
-// tide-cli skeleton 35, e5e948995bcd1959: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-
 ///|
 /// `value` written as JSON, then read back.
 fn[T : ToJson + @json.FromJson] round_trip(value : T) -> T raise {

@@ -19,3 +19,47 @@ tests = "scripts/test-names.sh"
 #
 # [contract]
 # standins = ["<directory>"]
+
+# `xcrun simctl`, as simhangar drives it. Each case runs through
+# tests/standins/shape, which keeps of an answer only what simhangar reads.
+# A case changes nothing on the real side: each that would names a
+# simulator that does not exist.
+[[standin]]
+name = "xcrun"
+run = ["tests/standins/shape", "tests/standins/xcrun"]
+real = ["tests/standins/shape", "xcrun"]
+needs = "Xcode, with an iOS simulator runtime"
+version = ["xcrun", "simctl", "help"]
+faults = ["boot"]
+fault_env = "FAKE_XCRUN_FAULT"
+
+[[standin.case]]
+name = "runtimes"
+args = ["simctl", "list", "-j", "runtimes", "available"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
+name = "devices"
+args = ["simctl", "list", "-j", "devices"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
+name = "boot-unknown"
+args = ["simctl", "boot", "00000000-0000-0000-0000-00000000dead"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
+name = "boot-fails"
+fault = "boot"
+args = ["simctl", "boot", "00000000-0000-0000-0000-00000000dead"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
+name = "create-unknown-type"
+args = ["simctl", "create", "simhangar x", "com.apple.CoreSimulator.SimDeviceType.Bogus", "com.apple.CoreSimulator.SimRuntime.iOS-27-3"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
+name = "listapps-unknown"
+args = ["simctl", "listapps", "00000000-0000-0000-0000-00000000dead"]
+env = { FAKE_XCRUN_STATE = "state" }

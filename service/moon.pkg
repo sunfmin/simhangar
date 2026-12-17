@@ -1,6 +1,17 @@
-// tide-cli skeleton 35, c37659dede06224d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-// The effect package: `handle` reads the world, asks the core what to do,
-// and does it.
+// The effect package: `handle` reads the world, asks the pure packages
+// what to do, and does it.
 import {
   "simhangar/core",
+  "simhangar/trim",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
 }
+
+options(
+  "native-stub": [ "process.c" ],
+)

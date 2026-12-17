@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn handle(@core.Request) -> @core.Answer
+pub async fn handle(@core.Request) -> @core.Answer
 
 // Errors
 
