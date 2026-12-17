@@ -408,3 +408,45 @@ test "the runtimes are newest first, by every part of their version" {
     "com.apple.CoreSimulator.SimRuntime.iOS-26-4",
   ])
 }
+
+///|
+test "a runtime of its own device leases by its identifier; a version or none names the plain one" {
+  let json = @json.parse(
+    (
+      #|{"runtimes": [
+      #|  {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+      #|   "supportedDeviceTypes": [{"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18",
+      #|     "name": "iPhone 18", "productFamily": "iPhone"}]},
+      #|  {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4",
+      #|   "supportedDeviceTypes": [{"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+      #|     "name": "iPhone Duo", "productFamily": "iPhone"}]}]}
+    ),
+  )
+  let runtimes = @core.runtimes(json)
+  let duo = "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4"
+  assert_eq(
+    @core.kind_of(
+      runtimes,
+      "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+      Some(duo),
+    ),
+    Ok(
+      (
+        {
+          runtime: duo,
+          device_type: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+        },
+        "iPhone Duo",
+      ),
+    ),
+  )
+  let plain = "com.apple.CoreSimulator.SimRuntime.iOS-27-2"
+  assert_eq(
+    @core.kind_of(runtimes, "iPhone", Some("27.2")).map(found => found.0.runtime),
+    Ok(plain),
+  )
+  assert_eq(
+    @core.kind_of(runtimes, "iPhone", None).map(found => found.0.runtime),
+    Ok(plain),
+  )
+}
