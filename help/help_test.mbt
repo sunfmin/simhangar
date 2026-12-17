@@ -233,3 +233,35 @@ test "paths: one per command served, one per verb of a command with verbs" {
   let launched = manual().paths(served=c => c is Launch)
   assert_eq(launched.map(p => p.1), ["/launch"])
 }
+
+///|
+test "a topic's line in the index is its first sentence" {
+  for
+    case in [
+      ("Signing in. Then more.", "Signing in."),
+      ("Run `a.b. c` first! Then.", "Run `a.b. c` first!"),
+      ("Is v1.2 out?", "Is v1.2 out?"),
+    ] {
+    let index = manual().topic(@help.Topic::new("auth", case.0)).index()
+    assert_true(index.contains("- `t help auth`: \{case.1}\n"), msg=index)
+  }
+}
+
+///|
+test "a topic that does not open with a sentence is a fault" {
+  for
+    markdown in [
+      "", " Indented.", "> Quoted.", "| A | table. |", "- An item.", "* An item.",
+      "## A section.", "```\nA fence.\n```", "No end", "Ends in code `a. b`",
+    ] {
+    let m = manual().topic(@help.Topic::new("auth", markdown))
+    assert_eq(
+      faults(() => {
+        @help.check(m)
+        ""
+      }),
+      ["topic `auth` does not open with a sentence"],
+    )
+  }
+  @help.check(manual().topic(@help.Topic::new("auth", "Signing in.")))
+}
