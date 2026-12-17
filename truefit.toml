@@ -60,6 +60,16 @@ args = ["simctl", "create", "simhangar x", "com.apple.CoreSimulator.SimDeviceTyp
 env = { FAKE_XCRUN_STATE = "state" }
 
 [[standin.case]]
+name = "getenv-unknown"
+args = ["simctl", "getenv", "00000000-0000-0000-0000-00000000dead", "HOME"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
+name = "addmedia-unknown"
+args = ["simctl", "addmedia", "00000000-0000-0000-0000-00000000dead", "/dev/null"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
 name = "listapps-unknown"
 args = ["simctl", "listapps", "00000000-0000-0000-0000-00000000dead"]
 env = { FAKE_XCRUN_STATE = "state" }
@@ -103,6 +113,16 @@ check = [
   "test a failed simulator is discarded by the command that holds it",
 ]
 why = "each step that deletes decides under the pool's lock, and deletes only a simulator no lease holds"
+why_forever = true
+
+[[promise]]
+name = "photos-reset"
+source = "docs/adr/0002-the-pool-and-its-file.md"
+says = "so photos a lease added never reach the next"
+check = [
+  "test a release brings back a fresh photo library after a lease that had photos on",
+]
+why = "the reset runs inside a release, while the releasing command holds the simulator and no lease can take it"
 why_forever = true
 
 [[promise]]

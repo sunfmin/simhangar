@@ -239,7 +239,8 @@ async fn ready(
         write_store(udid)
         boot(udid, boot_within)
       }
-      clean(udid, []) |> ignore
+      // The dead holder's lease may have changed the photo library.
+      clean(udid, [], photos=true) |> ignore
     }
     WasIdle => ()
   }
@@ -253,12 +254,14 @@ async fn ready(
 }
 
 ///|
-/// Uninstalls every app installed in `udid` but `keep`, then resets it:
-/// the apps uninstalled, and those kept.
+/// Uninstalls every app installed in `udid` but `keep`, then resets it,
+/// its photo library too when `photos`: the apps uninstalled, those kept
+/// and the services turned off.
 async fn clean(
   udid : String,
   keep : Array[String],
-) -> (Array[String], Array[String]) {
+  photos~ : Bool,
+) -> (Array[String], Array[String], Array[String]) {
   let kept = []
   let uninstalled = []
   for app in user_apps(udid) {
@@ -267,8 +270,8 @@ async fn clean(
   for app in uninstalled {
     simctl(["uninstall", udid, app]) |> ignore
   }
-  reset(udid)
-  (uninstalled, kept)
+  let off = reset(udid, photos)
+  (uninstalled, kept, off)
 }
 
 ///|
@@ -334,7 +337,7 @@ async fn release(
       None => (pool, None)
     }
   })
-  guard taken is Some(_) else {
+  guard taken is Some(on) else {
     return @core.Answer::refuse(
       NotLeased,
       "the pool holds no lease of \{udid}",
@@ -342,10 +345,10 @@ async fn release(
     )
   }
   let done = try {
-    let (uninstalled, kept) = clean(udid, keep)
-    let off = @trim.to_turn_off(disabled(udid), [])
-    turn_off(udid, off)
-    Ok((uninstalled, kept, off))
+    let photos = @trim.turned_on(["photos"])
+      .iter()
+      .any(label => on.contains(label))
+    Ok(clean(udid, keep, photos~))
   } catch {
     Failed(why) => Err(why)
     error => Err("\{error}")
