@@ -10,11 +10,11 @@ A release uninstalls the apps installed during the lease (but each `--keep-app`)
 
 ## A holder that ends frees its lease
 
-Each step of the pool runs under the exclusive lock of `pool.lock`: read the file, decide, write it whole beside itself and rename it over. A holder or a waiter whose process ended is found at the next step: its lease is freed, its simulator reset by the next lease, and a waiter's place given up.
+Each step of the pool runs under the exclusive lock of pool.lock, beside the file: read the file, decide, write it whole beside itself and rename it over. A holder or a waiter whose process ended is found at the next step: its lease is freed, its simulator reset by the next lease, and a waiter's place given up.
 
 ## The file, shared across versions
 
-The pool's file, `simhangar/pool.json` under `$XDG_DATA_HOME` (`~/.local/share` when unset), is one for every simhangar the user runs, as agent-xcode's ADR 0020 does for its own: an older simhangar reads a newer one's file, keeps the fields it does not know of a simulator as a state of its own (`newer`), never leases or deletes such a simulator, and drops the fields it does not know.
+The pool's file, simhangar/pool.json under `$XDG_DATA_HOME` (`~/.local/share` when unset), is one for every simhangar the user runs, as agent-xcode does for its own shared file: an older simhangar reads a newer one's file, keeps the fields it does not know of a simulator as a state of its own (`newer`), never leases or deletes such a simulator, and drops the fields it does not know.
 
 ## factorium mirrors the limit
 

@@ -4,7 +4,7 @@ A simulator of the pool runs with 204 system services disabled: tide-xcode's lis
 
 ## How it is trimmed
 
-Before a simulator's first boot of the pool, simhangar writes its disable store, `com.apple.CoreSimulator.SimDevice.<udid>/disabled.plist` under `/private/var/tmp`, with every trimmed service disabled, as simslim's `disabled_store.go` does. launchd_sim reads it as it boots, so the simulator never starts them: no reboot, no first boot untrimmed. A trimmed service found running after a boot is turned off live (`launchctl disable`, then `bootout`) and named in the lease's `untrimmed`.
+Before a simulator's first boot of the pool, simhangar writes its disable store, `com.apple.CoreSimulator.SimDevice.<udid>/disabled.plist` under `/private/var/tmp`, with every trimmed service disabled, as simslim's disabled_store.go does. launchd_sim reads it as it boots, so the simulator never starts them: no reboot, no first boot untrimmed. A trimmed service found running after a boot is turned off live (`launchctl disable`, then `bootout`) and named in the lease's `untrimmed`.
 
 ## What a lease needs is named at the lease
 
