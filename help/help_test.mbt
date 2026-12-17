@@ -185,3 +185,51 @@ test "request takes a verb's own fields, and refuses one it lacks" {
     Err("`t fetch one` takes `--key <key>`"),
   )
 }
+
+///|
+/// The faults `answer` raises, or a failure when it answers.
+fn faults(answer : () -> String raise @help.Faults) -> Array[String] raise {
+  try answer() catch {
+    Faults(faults) => faults
+  } noraise {
+    page => fail("answered: \{page}")
+  }
+}
+
+///|
+test "a page that does not exist is a fault naming those that do" {
+  let m = manual().topic(@help.Topic::new("auth", "Signing in."))
+  assert_eq(faults(() => m.command_help("nosuch")), [
+    "no command `nosuch`; commands are `launch`, `fetch`",
+  ])
+  assert_eq(faults(() => m.topic_help("nosuch")), [
+    "no topic `nosuch`; topics are `auth`",
+  ])
+  assert_eq(faults(() => manual().topic_help("nosuch")), [
+    "no topic `nosuch`; topics are none",
+  ])
+}
+
+///|
+test "help answers a command's page, a topic's, or with `all` the manual" {
+  let m = manual().topic(@help.Topic::new("auth", "Signing in. Then more."))
+  assert_eq(m.topic_help("all"), m.manual())
+  let auth = m.topic_help("auth")
+  assert_true(auth.has_prefix("# `t help auth`\n"), msg=auth)
+  assert_true(auth.contains("Signing in. Then more."), msg=auth)
+  let launch = m.command_help("launch")
+  assert_true(launch.contains("Launches one thing."), msg=launch)
+  assert_false(launch.contains("Fetches things."), msg=launch)
+}
+
+///|
+test "paths: one per command served, one per verb of a command with verbs" {
+  let paths = manual().paths(served=_ => true)
+  assert_eq(paths.map(p => (p.1, p.2)), [
+    ("/launch", "Launches one thing."),
+    ("/fetch/one", "Fetches things."),
+    ("/fetch/all", "Fetches things."),
+  ])
+  let launched = manual().paths(served=c => c is Launch)
+  assert_eq(launched.map(p => p.1), ["/launch"])
+}
