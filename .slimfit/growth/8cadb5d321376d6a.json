@@ -1,0 +1,10 @@
+{
+  "tree": "cfa29aaf593da5d5a74daad11890da4fd31d1fed+d1fba762150c532c",
+  "lines": 2237,
+  "serves": "simhangar#1",
+  "considered": "tide-xcode's Simulator.swift and agent-xcode's pool (Swift, not reusable from MoonBit), simslim's Go source (read for its lists and the disable store's form, taken as data in trim/), the tide-cli skeleton's help, output and scratch packages (reused as they are); a new tool, so nothing of its own to delete",
+  "reviewer": "codex:01a284da-1c1f-7502-99d5-8d49ee861bae:default",
+  "author": "claude-code:8344d9f8-eafa-596a-b9b0-3c510b41f28f:opus",
+  "cut": "In service/service.mbt, return Answer directly from the command handlers and exception branches, delete ready’s unused booted flag, and have clean partition one app listing into kept and uninstalled. In service/service.mbt and service/file.mbt, share the best-effort shutdown loop for create, boot and settle, and use core.gone for doctor’s missing-device findings. In service/simctl.mbt, reuse run for the plutil subprocess and share simctl’s failure handling with boot and shutdown by accepting their respective already-in-state messages. In core/listing.mbt, find the exact device match first, fall back to the family match and construct the result once. In core/pool.mbt and core/pool_json.mbt, reuse the empty pool’s default limit when decoding an absent limit and use @help.nullable for holder, deleting the local copy.",
+  "answer": "Made every cut: the command handlers and handle answer an Answer directly; ready lost its unused flag; clean partitions one listing into kept and uninstalled; one shut_down loop serves create, boot and settle; doctor's missing devices come from core.gone; user_apps runs plutil through run; boot and shutdown go through simctl with the state they accept; kind_of finds the exact device then the family and builds the result once; an absent limit decodes as the empty pool's; holder uses @help.nullable, the local copy deleted. The rest is the tool the issue asks for: the trim's 204 labelled services, the pool's decisions and their tests, the service over simctl, and the xcrun stand-in"
+}
