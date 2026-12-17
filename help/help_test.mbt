@@ -1,0 +1,135 @@
+///|
+/// The commands of a tool made for these tests: one of every kind of
+/// argument and field.
+enum Cmd {
+  Launch
+  Fetch
+}
+
+///|
+impl @help.Command for Cmd with fn help(self) {
+  match self {
+    Launch =>
+      @help.CommandHelp::new(
+        "launch",
+        group="Run by the agent",
+        text="Launches one thing.",
+        args=[
+          @help.Arg::positional("id", help="The thing.", field=Whole),
+          @help.Arg::option(
+            "mode",
+            help="How fast.",
+            values=[("fast", "Fast."), ("slow", "Slow.")],
+            default="fast",
+            field=Text,
+          ),
+          @help.Arg::option(
+            "tag",
+            help="A tag.",
+            repeatable=true,
+            field=List(Text),
+          ),
+          @help.Arg::option(
+            "token",
+            help="The token.",
+            env="T_TOKEN",
+            field=Optional(Text),
+          ),
+          @help.Arg::flag("dry-run", help="Changes nothing.", field=Switch),
+        ],
+      )
+    Fetch =>
+      @help.CommandHelp::new(
+        "fetch",
+        group="Run by the agent",
+        text="Fetches things.",
+        args=[
+          @help.Arg::positional("verb", help="What to fetch.", values=[
+            ("one", "One thing."),
+            ("all", "Every thing."),
+          ]),
+        ],
+      )
+  }
+}
+
+///|
+/// The manual of the tool `t`.
+fn manual() -> @help.Help[Cmd] {
+  @help.Help::new("t", text="Does things.", commands=[Launch, Fetch])
+}
+
+///|
+/// What `argv` runs: the command's arguments, or a failure naming what
+/// it parsed instead.
+fn ran(
+  argv : Array[String],
+  env~ : Map[String, String] = {},
+) -> @argparse.Matches raise {
+  match manual().parse(argv, env~) {
+    Run(Launch, matches) | Run(Fetch, matches) => matches
+    Answer(text) => fail("answered: \{text}")
+    Refused(why) => fail("refused: \{why}")
+  }
+}
+
+///|
+/// Why `argv` is refused, or a failure when it is not.
+fn refused(argv : Array[String]) -> String raise {
+  match manual().parse(argv) {
+    Refused(why) => why
+    Answer(text) => fail("answered: \{text}")
+    Run(_, _) => fail("ran `\{argv.join(" ")}`")
+  }
+}
+
+///|
+test "parse reads each kind of argument, from argv, env and defaults" {
+  let given = ran([
+    "launch", "7", "--mode", "slow", "--tag", "a", "--tag", "b", "--dry-run",
+  ])
+  assert_eq(given.values.get("id"), Some(["7"]))
+  assert_eq(given.values.get("mode"), Some(["slow"]))
+  assert_eq(given.values.get("tag"), Some(["a", "b"]))
+  assert_eq(given.flags.get("dry-run"), Some(true))
+  let defaulted = ran(["launch", "7"], env={ "T_TOKEN": "s" })
+  assert_eq(defaulted.values.get("mode"), Some(["fast"]))
+  assert_eq(defaulted.values.get("token"), Some(["s"]))
+  guard manual().parse(["fetch", "all"]) is Run(Fetch, _) else {
+    fail("`fetch all` does not run fetch")
+  }
+}
+
+///|
+test "parse refuses a value an argument does not list" {
+  assert_eq(
+    refused(["launch", "7", "--mode", "warp"]),
+    "`--mode` takes `fast`, `slow`, not `warp`",
+  )
+  assert_eq(
+    refused(["fetch", "some"]),
+    "`<verb>` takes `one`, `all`, not `some`",
+  )
+}
+
+///|
+test "parse refuses what argparse cannot read, pointing at --help" {
+  for argv in [[], ["nosuch"], ["launch"], ["launch", "7", "--mode"]] {
+    let why = refused(argv)
+    assert_true(why.has_suffix("; run `t --help`"), msg=why)
+    assert_false(why.has_prefix("error: "), msg=why)
+  }
+}
+
+///|
+test "--help anywhere answers the page of the command it follows" {
+  let m = manual()
+  guard m.parse(["launch", "7", "--help"]) is Answer(page) else {
+    fail("launch --help did not answer")
+  }
+  assert_eq(page, m.command_help("launch"))
+  guard m.parse(["-h"]) is Answer(index) else { fail("-h did not answer") }
+  assert_eq(index, m.index())
+  // After `--`, `--help` is a value, not a request for help.
+  assert_true(m.parse(["fetch", "--", "--help"]) is Refused(_))
+}
