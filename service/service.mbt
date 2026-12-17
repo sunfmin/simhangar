@@ -481,7 +481,7 @@ async fn doctor() -> @core.Answer {
     Unknown(why) =>
       findings.push({
         finding: "factorium's resources could not be read: \{why}",
-        fix: "run `factorium doctor` and see that it answers",
+        fix: "run `factorium settings --resource \{resource}` and see that it answers",
       })
     Slots(None) =>
       findings.push({
@@ -502,7 +502,8 @@ async fn doctor() -> @core.Answer {
 ///|
 /// What factorium says of the resource that mirrors the pool.
 priv enum Factorium {
-  /// No factorium on `PATH`.
+  /// No factorium on `PATH`, or one that refuses its settings to this
+  /// process, a factorium worker's: the check is the owner's, as is its fix.
   Absent
   /// Its answer did not read.
   Unknown(String)
@@ -511,34 +512,36 @@ priv enum Factorium {
 }
 
 ///|
-/// The slots of factorium's resource `simhangar`, from `factorium doctor`.
+/// The slots of factorium's resource `simhangar`, as `factorium settings
+/// --resource` declares it: that answers every resource declared, at once,
+/// where `factorium doctor`'s `resources` is its heavy queue's, which learns
+/// of one only later.
 async fn factorium_slots() -> Factorium {
+  let asked = "factorium settings --resource \{resource}"
   let (code, out, err) = run("/bin/sh", [
-    "-c", "command -v factorium >/dev/null || exit 127; factorium doctor",
+    "-c",
+    "command -v factorium >/dev/null || exit 127; \{asked}",
   ]) catch {
     Failed(why) => return Unknown(why)
   }
   if code == 127 {
     return Absent
   }
-  if code != 0 {
-    return Unknown("`factorium doctor` failed (\{code}): \{err.trim()}")
-  }
   let json = @json.parse(out) catch {
-    error => return Unknown("`factorium doctor` answered no JSON: \{error}")
+    error =>
+      return Unknown(
+        "`\{asked}` answered no JSON (\{code}): \{err.trim()} \{error}",
+      )
   }
-  guard json is Object({ "resources": Array(resources), .. }) else {
-    return Unknown("`factorium doctor` answered no `resources`")
-  }
-  for declared in resources {
-    if declared is Object({ "name": String(name), "rule": rule, .. }) &&
-      name == resource {
-      return match rule {
-        Object({ "slots": Number(slots, ..), .. }) =>
+  match json {
+    Object({ "error": Object({ "code": String("guarded"), .. }), .. }) => Absent
+    Object({ "resources": Object(resources), .. }) if code == 0 =>
+      match resources.get(resource) {
+        None => Slots(None)
+        Some(Object({ "slots": Number(slots, ..), .. })) =>
           Slots(Some(slots.to_int()))
-        _ => Unknown("factorium's resource `\{resource}` has no slots")
+        Some(_) => Unknown("factorium's resource `\{resource}` has no slots")
       }
-    }
+    _ => Unknown("`\{asked}` answered no `resources` (\{code}): \{out.trim()}")
   }
-  Slots(None)
 }

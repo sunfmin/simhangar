@@ -1,0 +1,14 @@
+#!/bin/sh
+# Runs `factorium` (the real one, or its stand-in, given first) and prints
+# only what simhangar reads of its answer, for truefit's contract: of the
+# resources declared, that they are an object of objects each with its
+# slots a number, whatever the host declares; of a refusal, its code.
+factorium=$1
+shift
+# A path given relative to the repo, run from another directory.
+case $factorium in
+/*) ;;
+*/*) [ -e "$factorium" ] || factorium="$(cd "$(dirname "$0")/../.." && pwd)/$factorium" ;;
+esac
+"$factorium" "$@" 2>/dev/null | /usr/bin/jq -c 'if .error then .error.code
+    else [(.resources | type), (.resources[] | .slots | type)] | unique end'

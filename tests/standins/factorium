@@ -1,0 +1,39 @@
+#!/bin/sh
+# A stand-in for `factorium settings --resource`, as simhangar drives it:
+# its doctor reads the declared resources there (`factorium settings
+# --help`: "Answers every resource declared"). Its state is a directory,
+# $FAKE_FACTORIUM_STATE (one made under $TMPDIR when unset), holding
+# `resources/<name>`, a declared resource's slots. With `--slots` it
+# declares one, with `--remove` takes it away; either way it answers
+# `{"resources": {<name>: {"slots": n}}}`, every resource declared. Like
+# factorium, it refuses all of it (`guarded`, exit 1) to a worker, whose
+# environment holds FACTORIUM_WORKER.
+set -u
+state=${FAKE_FACTORIUM_STATE:-${TMPDIR:-/tmp}/fake-factorium}
+mkdir -p "$state/resources"
+[ "${1:-}" = settings ] && [ "${2:-}" = --resource ] && [ $# -ge 3 ] || {
+    echo "factorium: only settings --resource here" >&2
+    exit 2
+}
+if [ -n "${FACTORIUM_WORKER:-}" ]; then
+    echo '{"error": {"code": "guarded", "message": "a worker runs only the settings it reads, `settings <name>`"}}'
+    exit 1
+fi
+name=$3
+shift 3
+while [ $# -gt 0 ]; do
+    case $1 in
+    --slots) printf '%s\n' "$2" >"$state/resources/$name"; shift 2 ;;
+    --note) shift 2 ;;
+    --remove) rm -f "$state/resources/$name"; shift ;;
+    *) echo "factorium settings: not stood in for: $1" >&2; exit 2 ;;
+    esac
+done
+printf '{"resources": {'
+sep=""
+for file in "$state"/resources/*; do
+    [ -f "$file" ] || continue
+    printf '%s"%s": {"slots": %s}' "$sep" "${file##*/}" "$(cat "$file")"
+    sep=", "
+done
+printf '}}\n'
