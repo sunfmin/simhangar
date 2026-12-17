@@ -2,3 +2,4 @@
 [documents]
 "README.md" = "readme"
 "skills/simhangar/*.md" = "skill"
+"docs/adr/*.md" = "adr"

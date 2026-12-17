@@ -63,3 +63,66 @@ env = { FAKE_XCRUN_STATE = "state" }
 name = "listapps-unknown"
 args = ["simctl", "listapps", "00000000-0000-0000-0000-00000000dead"]
 env = { FAKE_XCRUN_STATE = "state" }
+
+# The promises of the ADRs, each with the tests that break when it does. A
+# step of the pool runs alone, under the exclusive lock of its file, so no
+# order of two simhangars interleaves within one: the tests' order is the
+# only one a step can see.
+[[promise]]
+name = "boots-trimmed"
+source = "docs/adr/0001-trim-by-the-disable-store.md"
+says = "launchd_sim reads it as it boots, so the simulator never starts them"
+check = [
+  "test a lease creates a simulator that boots trimmed, and a release keeps it idle",
+  "test the trim turns off tide-xcode's 204 services, none of those kept on",
+  "test the disable store keeps every other entry, and is written the same twice",
+]
+why = "the stand-in of xcrun boots as launchd_sim does, reading the store; its contract runs against the real simctl"
+why_forever = true
+
+[[promise]]
+name = "release-trims-again"
+source = "docs/adr/0001-trim-by-the-disable-store.md"
+says = "The release turns every service of the trim off again"
+check = [
+  "test a lease turns on what it needs, and its release turns it off again",
+  "test what is to turn off is every trimmed service on, but the lease's own",
+]
+why = "a release is one holder's step, under the pool's lock"
+why_forever = true
+
+[[promise]]
+name = "deleted-only-when"
+source = "docs/adr/0002-the-pool-and-its-file.md"
+says = "one is deleted only when its runtime is gone, or replaced by a newer one of the same major version, or when it failed its boot or its reset"
+check = [
+  "test a vanished simulator leaves the pool; only a free one of a replaced runtime is deleted",
+  "test an idle simulator is shut down past its time and kept, then booted again",
+  "test a simulator that does not boot is deleted, and the lease refused",
+  "test a failed simulator is discarded by the command that holds it",
+]
+why = "each step that deletes decides under the pool's lock, and deletes only a simulator no lease holds"
+why_forever = true
+
+[[promise]]
+name = "newer-file-read"
+source = "docs/adr/0002-the-pool-and-its-file.md"
+says = "never leases or deletes such a simulator"
+check = [
+  "test the file reads back, past a newer simhangar's states and fields",
+  "test a command changes no simulator it does not hold, nor a newer simhangar's",
+]
+why = "the file is read and written whole under its lock: no step sees half of another's"
+why_forever = true
+
+[[promise]]
+name = "dead-holder-freed"
+source = "docs/adr/0002-the-pool-and-its-file.md"
+says = "A holder or a waiter whose process ended is found at the next step: its lease is freed"
+check = [
+  "test at a limit of one a second lease waits, and has the simulator once its holder is killed",
+  "test a dead waiter leaves the queue, and a dead holder's lease is reset then leased",
+  "test at its limit a lease waits in the queue, first come first served",
+]
+why = "each step runs alone under the exclusive lock of pool.lock, and reads which processes run inside it"
+why_forever = true
