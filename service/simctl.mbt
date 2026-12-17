@@ -234,9 +234,11 @@ async fn user_apps(udid : String) -> Array[String] raise Failed {
 /// Resets `udid` to what a fresh simulator has, but its apps: every
 /// privacy grant revoked, the keychain emptied, the light appearance, the
 /// text size `large`, no increased contrast, no status bar override, no
-/// simulated location, an empty pasteboard and a `testmanagerd` just
-/// started.
-async fn reset(udid : String) -> Unit raise Failed {
+/// simulated location, an empty pasteboard, a `testmanagerd` just started
+/// and every service of the trim turned off again; and, when `photos` (the
+/// lease had the photo library's services on, which alone write it), the
+/// photo library of a fresh simulator. Answers the services it turned off.
+async fn reset(udid : String, photos : Bool) -> Array[String] {
   for
     args in [
       ["privacy", udid, "reset", "all"],
@@ -260,4 +262,34 @@ async fn reset(udid : String) -> Unit raise Failed {
     "user/\{user.trim()}/com.apple.testmanagerd",
   ])
   |> ignore
+  let off = @trim.to_turn_off(disabled(udid), [])
+  turn_off(udid, off)
+  if photos {
+    restore_photos(udid)
+  }
+  off
+}
+
+///|
+/// Puts the photo library of a fresh simulator back in `udid`, its
+/// services turned off, so none holds it open: its `data/Media` (the
+/// library, its albums and the runtime's sample photos) copied again from
+/// the runtime's `SampleContent/Media`, as `simctl create` copies it.
+async fn restore_photos(udid : String) -> Unit raise Failed {
+  let data = simctl(["getenv", udid, "HOME"]).trim()
+  let root = simctl(["getenv", udid, "SIMULATOR_ROOT"]).trim()
+  // Copied beside it and renamed over it: a kill leaves the old library or
+  // the fresh one.
+  let (code, _, err) = run("/bin/sh", [
+    "-c",
+    "set -e; fresh=\"$1/../SampleContent/Media\"; media=\"$2/Media\"; [ -d \"$fresh\" ] || { echo \"the runtime holds no $fresh\" >&2; exit 1; }; rm -rf \"$media.new\" \"$media.old\"; cp -R -p \"$fresh\" \"$media.new\"; if [ -e \"$media\" ]; then mv \"$media\" \"$media.old\"; fi; mv \"$media.new\" \"$media\"; rm -rf \"$media.old\"",
+    "sh",
+    root.to_owned(),
+    data.to_owned(),
+  ])
+  if code != 0 {
+    raise Failed(
+      "the photo library of \{udid} could not be restored (\{code}): \{err.trim()}",
+    )
+  }
 }

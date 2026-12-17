@@ -3,8 +3,10 @@
 # simhangar's tests. Its state is a directory, $FAKE_XCRUN_STATE (one made
 # under $TMPDIR when unset): `next`, the last udid number given, and for each
 # simulator a directory `devices/<udid>` holding `name`, `type`, `runtime`,
-# `state` (Shutdown or Booted), `disabled/` (a file for each label disabled, so calls at once never lose one) and `apps` (a
-# user app's bundle id a line). Each call is appended to `calls`. Like
+# `state` (Shutdown or Booted), `disabled/` (a file for each label disabled, so calls at once never lose one), `apps` (a
+# user app's bundle id a line) and `data/Media`, its photo library, copied at
+# its creation from the runtime's `SampleContent/Media` (`runtime/` in the
+# state, holding one sample photo). Each call is appended to `calls`. Like
 # launchd_sim, a boot reads the disable store under $SIMHANGAR_STORE_ROOT.
 # $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers.
 set -u
@@ -15,6 +17,8 @@ printf '%s\n' "$*" >>"$state/calls"
 shift
 fault=${FAKE_XCRUN_FAULT:-}
 runtime=com.apple.CoreSimulator.SimRuntime.iOS-27-3
+sample="$state/runtime/SampleContent/Media/DCIM/100APPLE"
+[ -d "$sample" ] || { mkdir -p "$state/runtime/RuntimeRoot" "$sample" && printf 'sample' >"$sample/IMG_0001.JPG"; }
 
 device() {
     dir="$state/devices/$1"
@@ -61,7 +65,8 @@ create)
     printf '%s' "$3" >"$dir/type"
     printf '%s' "$4" >"$dir/runtime"
     printf 'Shutdown' >"$dir/state"
-    mkdir -p "$dir/disabled"
+    mkdir -p "$dir/disabled" "$dir/data"
+    cp -R -p "$state/runtime/SampleContent/Media" "$dir/data/Media"
     : >"$dir/apps"
     echo "$udid"
     ;;
@@ -111,6 +116,23 @@ listapps)
         [ -n "$app" ] && printf '    "%s" = {\n        ApplicationType = User;\n    };\n' "$app"
     done <"$dir/apps"
     printf '}\n'
+    ;;
+getenv)
+    device "$2"
+    case "$3" in
+    HOME) echo "$dir/data" ;;
+    SIMULATOR_ROOT) echo "$state/runtime/RuntimeRoot" ;;
+    *) echo "getenv: not stood in for: $3" >&2; exit 64 ;;
+    esac
+    ;;
+addmedia)
+    device "$2"
+    # Photos' assetsd imports it: refused while it is disabled.
+    [ -f "$dir/disabled/com.apple.assetsd" ] && { echo "An error was encountered processing the command (domain=com.apple.CoreSimulator.LaunchdSimError, code=133)" >&2; exit 133; }
+    shift 2
+    for file in "$@"; do
+        cp "$file" "$dir/data/Media/DCIM/100APPLE/"
+    done
     ;;
 privacy | keychain | ui | status_bar | location | pbcopy)
     device "$2"

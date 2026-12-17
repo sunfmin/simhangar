@@ -348,6 +348,59 @@ async test "a lease turns on what it needs, and its release turns it off again" 
 }
 
 ///|
+/// The photos in the stand-in's simulator `udid`'s library.
+async fn photos_in(dir : String, udid : String) -> Array[String] {
+  let photos = @fs.readdir(
+    "\{dir}/xcrun/devices/\{udid}/data/Media/DCIM/100APPLE",
+  )
+  photos.sort()
+  photos
+}
+
+///|
+async test "a release brings back a fresh photo library after a lease that had photos on" {
+  let exe = binary()
+  @scratch.with_dir("photos", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let (_, leased, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+      "--needs",
+      "photos",
+    ])
+    let udid = text(leased, "udid")
+    let fresh = photos_in(dir, udid)
+    assert_eq(fresh, ["IMG_0001.JPG"])
+    @fs.write_text("\{dir}/IMG_0002.JPG", "added")
+    xcrun_in(dir, ["simctl", "addmedia", udid, "\{dir}/IMG_0002.JPG"])
+    assert_eq(photos_in(dir, udid), ["IMG_0001.JPG", "IMG_0002.JPG"])
+    let (code, _, err) = answer_in(exe, dir, ["release", udid, "--idle", "600"])
+    assert_eq((code, err), (0, ""))
+    let (_, again, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+    ])
+    assert_eq(text(again, "udid"), udid)
+    assert_eq(photos_in(dir, udid), fresh)
+    // A lease with no photos' services on leaves the library as it is, and
+    // its release does not copy it.
+    let before = @fs.read_text("\{dir}/xcrun/calls")
+    answer_in(exe, dir, ["release", udid, "--idle", "600"]) |> ignore
+    let calls = @fs.read_text("\{dir}/xcrun/calls")
+    assert_false(
+      calls
+      .split("\n")
+      .drop(before.split("\n").count() - 1)
+      .any(call => call.has_prefix("simctl getenv")),
+      msg=calls,
+    )
+  })
+}
+
+///|
 async test "a release uninstalls the lease's apps but those kept, and resets the rest" {
   let exe = binary()
   @scratch.with_dir("release", async fn(dir) {

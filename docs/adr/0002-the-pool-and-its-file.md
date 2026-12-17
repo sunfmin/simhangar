@@ -6,7 +6,11 @@ simhangar leases a booted simulator to a process, its holder (the caller's paren
 
 A lease takes, in order: an idle simulator of its kind, already reset; one whose holder died, reset at the lease; one shut down, booted again; else a new one, created trimmed (ADR 0001). The pool keeps as many booted as its limit: a lease that needs room shuts down the idle one released longest ago.
 
-A release uninstalls the apps installed during the lease (but each `--keep-app`), and resets what agent-xcode's reset does: privacy, keychain, pasteboard, appearance, text size, location, status bar. A simulator idle for ten minutes is shut down by a reaper the release starts, and kept: one is deleted only when `simctl` lists it unavailable (its runtime gone, or replaced by an Xcode that no longer runs it), or when it failed its boot or its reset. One of an older runtime installed beside a newer one stays, for a lease that names it.
+A release uninstalls the apps installed during the lease (but each `--keep-app`), and resets what agent-xcode's reset does: privacy, keychain, pasteboard, appearance, text size, location, status bar.
+
+After a lease that had the photo library's services on, which alone write it, the library is copied again from its runtime's `SampleContent/Media`, as `simctl create` copies it, so photos a lease added never reach the next; a release that turned them off copies nothing, as nothing could change it.
+
+A simulator idle for ten minutes is shut down by a reaper the release starts, and kept: one is deleted only when `simctl` lists it unavailable (its runtime gone, or replaced by an Xcode that no longer runs it), or when it failed its boot or its reset. One of an older runtime installed beside a newer one stays, for a lease that names it.
 
 ## A holder that ends frees its lease
 
