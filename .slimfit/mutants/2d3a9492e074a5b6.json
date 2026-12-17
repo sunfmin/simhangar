@@ -1,0 +1,40 @@
+{
+  "tree": "bb0c9e7b0e3d7b548273ca0586eb55bc6c6a1fa3+d244e6053833ae7a",
+  "picker": "codex:01a284e2-34cf-71a0-b278-a5e912879292:default",
+  "author": "claude-code:3e797f70-37c1-5aab-b9e3-a507439f3037:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "core/listing.mbt:109:8: replace a[i] != b[i] with true in compare [m-93c73887174366ef]",
+        "why": "The stand-in lists one runtime, so the tests may miss that iOS 27.2 and 27.3 would sort as equal.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "core/pool.mbt:353:8: replace device.state is (Booting | Leased | Idle) with true in Pool::make_room [m-9f0c036502dc148f]",
+        "why": "The eviction test already needs to shut down an idle device, so it may miss an unnecessary shutdown caused by counting an off device against the limit.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/service.mbt:129:12: replace !off.is_empty() with false in lease [m-fc2b860c6590f5ed]",
+        "why": "The stand-in enables requested services successfully, leaving the refusal and return to the pool untested when a service stays disabled.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/simctl.mbt:102:6: replace waited is None with false in boot [m-963d68f9cf31c27f]",
+        "why": "The boot failure test exits before bootstatus, so it may miss a lease proceeding after bootstatus times out.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "trim/trim.mbt:84:8: replace !names.contains(service.1) with true in names [m-73ec699c1246cf98]",
+        "why": "The tests check that feature names are present, so repeated names in the needs help and refusal text may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 2259
+}
