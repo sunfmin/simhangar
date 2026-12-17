@@ -10,13 +10,38 @@ import {
 // Values
 pub let binary : String
 
+pub let default_limit : Int32
+
+pub fn gone(Pool, Array[Listed]) -> (Array[String], Array[String])
+
+pub let idle_seconds : Int32
+
+pub fn kind_of(Array[Runtime], String, String?) -> Result[(Kind, String), String]
+
+pub fn listed(@json.Json) -> Array[Listed]
+
+pub let most : Int32
+
+pub let named : String
+
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
+
+pub fn runtimes(@json.Json) -> Array[Runtime]
+
+pub fn strays(Pool, Array[Listed]) -> Array[String]
+
+pub fn version_of(String) -> FixedArray[Int32]?
 
 // Errors
 
 // Types and methods
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
+  Leased(udid~ : String, name~ : String, device_type~ : String, runtime~ : String, from~ : Origin, needs~ : FixedArray[Need], turned_on~ : FixedArray[String], untrimmed~ : FixedArray[String], ms~ : Int32)
+  Released(released~ : String, uninstalled~ : FixedArray[String], kept~ : FixedArray[String], turned_off~ : FixedArray[String], ms~ : Int32)
+  Status(Pool)
+  Limited(limit~ : Int32, changed~ : Bool?, undo~ : String?)
+  Reaped(shut_down~ : FixedArray[String], deleted~ : FixedArray[String])
   Doctor(findings~ : FixedArray[Finding])
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -25,6 +50,29 @@ pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Device {
+  udid : String
+  name : String
+  runtime : String
+  device_type : String
+  state : State
+  holder : Int32?
+  since : Int64?
+  idle_for : Int32
+  dirty : Bool
+  on : FixedArray[String]
+}
+pub impl @json.FromJson for Device
+pub impl @json.ToJson for Device
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DeviceType {
+  identifier : String
+  name : String
+  family : String
+}
 
 #derive(Eq, @debug.Debug)
 pub struct ExitCode {
@@ -51,8 +99,85 @@ pub impl @json.FromJson for Finding
 pub impl @json.ToJson for Finding
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Kind {
+  runtime : String
+  device_type : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Lease {
+  Wait(ahead~ : Int32)
+  Ready(String)
+  Reset(String)
+  Boot(String, reset~ : Bool, off~ : FixedArray[String])
+  Create(off~ : FixedArray[String])
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Limit {
+  value : Int32
+}
+pub fn Limit::checked(Int32) -> Self?
+pub fn Limit::get(Self) -> Int32
+pub fn Limit::new(Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Listed {
+  udid : String
+  name : String
+  state : String
+  available : Bool
+  runtime : String
+  device_type : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Need {
+  feature : String
+  off : FixedArray[String]
+}
+pub impl @json.FromJson for Need
+pub impl @json.ToJson for Need
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Origin {
+  WasIdle
+  WasReset
+  WasOff
+  Created
+}
+pub impl @json.FromJson for Origin
+pub impl @json.ToJson for Origin
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Pool {
+  limit : Limit
+  devices : FixedArray[Device]
+  queue : FixedArray[Waiter]
+}
+pub fn Pool::booting(Self, String, String, Kind, Int32) -> Self
+pub fn Pool::discard(Self, String, Int32) -> Self?
+pub fn Pool::empty() -> Self
+pub fn Pool::in_use(Self) -> Int32
+pub fn Pool::lease(Self, Kind, Int32, Int64) -> (Self, Lease)
+pub fn Pool::leased(Self, String, Int32, Int32, Array[String]) -> Self?
+pub fn Pool::limited(Self, Limit) -> Self
+pub fn Pool::pids(Self) -> Array[Int32]
+pub fn Pool::release(Self, String, Int32, Int64, Int32) -> Self?
+pub fn Pool::releasing(Self, String, Int32) -> (Self, Array[String])?
+pub fn Pool::settle(Self, Int64, Array[Int32], Array[String], Array[String]) -> (Self, Settled)
+pub impl @json.FromJson for Pool
+pub impl @json.ToJson for Pool
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Refusal {
   Usage
+  UnknownNeed
+  NoSimulator
+  SimulatorFailed
+  NeedsOff
+  NotLeased
+  PoolUnreadable
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -62,10 +187,47 @@ pub impl @help.Table for Refusal
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
+  Lease(device~ : String, runtime~ : String?, needs~ : Array[String], holder~ : Int32?, boot_within~ : Int32)
+  Release(udid~ : String, keep_app~ : Array[String], idle~ : Int32)
+  Status
+  Limit(count~ : Int32?, dry_run~ : Bool)
   Doctor
+  Reap(after~ : Int32)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Runtime {
+  identifier : String
+  version : FixedArray[Int32]
+  root : String
+  types : FixedArray[DeviceType]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Settled {
+  off : FixedArray[String]
+  deleted : FixedArray[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum State {
+  Booting
+  Leased
+  Idle
+  Off
+  Newer(String)
+}
+pub fn State::read(String) -> Self
+pub impl @json.ToJson for State
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Waiter {
+  pid : Int32
+  since : Int64
+}
+pub impl @json.ToJson for Waiter
 
 // Type aliases
 

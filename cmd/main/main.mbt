@@ -1,28 +1,212 @@
-// tide-cli skeleton 35, b39b16c9088c50d7: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-
 ///|
 /// Who runs a command: the agent.
 let by_the_agent : String = "Run by the agent"
 
 ///|
+/// Who runs a command: simhangar itself.
+let by_simhangar : String = "Run by simhangar itself"
+
+///|
 /// The binary's commands, each answering its help.
 enum Command {
+  Lease
+  Release
+  Status
+  Limit
   Doctor
+  Reap
   Help
+}
+
+///|
+/// The topic that lists every need and the services it turns on.
+fn needs_topic() -> @help.Topic {
+  let lines = StringBuilder()
+  lines.write_string(
+    (
+      #|The features a lease names with `--needs`, each with the services it turns on: simslim's features and categories, by their names, and the few names simhangar adds.
+      #|
+      #|A trimmed simulator runs without 204 launchd services, so a feature they serve does not answer until its lease turns them on. `lease --needs push --needs photos` turns on both features' services in the booted simulator, live, with no reboot, and checks each is no longer disabled, as simslim's `doctor` checks a feature; its release turns them off again. A need's services that the trim leaves on are on already and not listed.
+      #|
+      #|## Needs
+      #|
+      #|
+    ),
+  )
+  for name in @trim.names() {
+    let labels = @trim.turned_on([name])
+    lines.write_string(
+      "- `\{name}`: \{labels.map(label => "`\{label}`").join(", ")}\n",
+    )
+  }
+  lines.write_string(
+    (
+      #|
+      #|## What stays on
+      #|
+      #|These are never turned off, though a trim could reach them:
+      #|
+      #|
+    ),
+  )
+  for kept in @trim.kept {
+    lines.write_string("- `\{kept.0}`: \{kept.1}.\n")
+  }
+  @help.Topic::new("needs", lines.to_string())
 }
 
 ///|
 impl @help.Command for Command with fn help(self) {
   match self {
+    Lease =>
+      @help.CommandHelp::new(
+        "lease",
+        group=by_the_agent,
+        text=(
+          #|Leases a booted, trimmed simulator of the pool to the process that runs it, with the services it needs turned on.
+          #|
+          #|Run it before a test or a capture that needs a simulator, and `release` its `udid` when done, in the same script's `trap … EXIT`. It reads and writes the pool's file, `$XDG_DATA_HOME/simhangar/pool.json` (`~/.local/share/simhangar/pool.json` when unset), under its lock, and runs `xcrun simctl` on this Mac.
+          #|
+          #|It takes an idle simulator of the kind asked; else one of that kind kept shut down, which it boots; else it creates one, named `simhangar <device type>`, and boots it trimmed: the disable store of its launchd written while it is shut down, so its first boot already runs without the 204 services, each checked once it has booted. One whose holder died is reset first, as a release resets it. When the pool holds as many leases as its limit (`simhangar limit`), or other leases wait ahead of it, it waits in the queue, first come first served, saying so once on stderr as `{"waiting": "…"}`; a holder that dies frees its lease for the next. To boot a simulator, it first shuts down the oldest idle ones of other kinds until those booted are fewer than the limit.
+          #|
+          #|Then it turns on, live, the services of each `--needs` ([needs](help:needs)), and checks each is no longer disabled. The simulator is leased to `--holder`, its parent process when not given: the shell of the script that ran it. When the holder ends without a release, the next command of the pool frees the lease, and the simulator is reset before its next lease.
+          #|
+          #|Answers `{"udid": "…", "name": "simhangar iPhone 18 Pro", "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro", "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "from": "idle", "needs": [{"feature": "push", "on": true, "off": []}], "turned_on": ["com.apple.apsd", …], "untrimmed": [], "ms": 812}`. `from` is how it was had: `idle`, `reset` (idle, its holder died), `off` (booted again) or `new` (created). `untrimmed` names the trimmed services still running, which cost memory alone. `ms` is the time the lease took, its wait in the queue among it.
+          #|
+          #|It may refuse `unknown_need`, `no_simulator`, `simulator_failed`, `needs_off` or `pool_unreadable`; a simulator that fails its boot or its reset is deleted, and the next lease makes one in its place.
+        ),
+        args=[
+          @help.Arg::option(
+            "device",
+            help="The device type: `iPhone` or `iPad` for the first of that family the runtime lists, a device type's name (`iPhone 17`) or its identifier.",
+            value_name="TYPE",
+            default="iPhone",
+            field=Text,
+          ),
+          @help.Arg::option(
+            "runtime",
+            help="The iOS runtime: its version (`27.2`) or its identifier; the newest installed when not given.",
+            value_name="RUNTIME",
+            field=Optional(Text),
+          ),
+          @help.Arg::option(
+            "needs",
+            help="A feature whose services the lease turns on ([needs](help:needs)), once each; `--needs push --needs photos`, or `--needs push,photos`.",
+            value_name="FEATURE",
+            repeatable=true,
+            field=List(Text),
+          ),
+          @help.Arg::option(
+            "holder",
+            help="The process the simulator is leased to, whose end frees it; the parent of this one when not given.",
+            value_name="PID",
+            field=Optional(Whole),
+          ),
+          @help.Arg::option(
+            "boot-within",
+            help="How long a boot may take, in seconds, before the simulator is deleted as failed.",
+            value_name="SECONDS",
+            default="300",
+            field=Whole,
+          ),
+        ],
+      )
+    Release =>
+      @help.CommandHelp::new(
+        "release",
+        group=by_the_agent,
+        text=(
+          #|Releases a leased simulator: resets it and keeps it booted, idle, for the next lease.
+          #|
+          #|Run it with the `udid` `lease` answered, once, when the work in the simulator is done. It reads and writes the pool's file under its lock and runs `xcrun simctl` on this Mac. The reset: each app installed during the lease is uninstalled, but those `--keep-app` names, which the next lease finds installed; every privacy grant is revoked, the keychain emptied, the pasteboard emptied, the appearance light, the text size `large`, no increased contrast, no status bar override, no simulated location, `testmanagerd` started again; and the services its lease turned on are turned off again, as is any other trimmed service found running.
+          #|
+          #|The simulator then stays booted and idle for `--idle` seconds, after which it is shut down and kept: a process it starts, `simhangar reap`, does it, as does any command of the pool run later. It is never deleted, but when its runtime is gone or replaced by a newer one of the same major version.
+          #|
+          #|Answers `{"released": "<udid>", "uninstalled": ["com.example.app"], "kept": [], "turned_off": ["com.apple.apsd"], "ms": 1830}`. It may refuse `not_leased` (the pool holds no lease of that udid), `simulator_failed` (it could not be reset, so it was deleted) or `pool_unreadable`.
+        ),
+        args=[
+          @help.Arg::positional(
+            "udid",
+            help="The simulator's udid, as `lease` answered it.",
+            field=Text,
+          ),
+          @help.Arg::option(
+            "keep-app",
+            help="The bundle id of an app installed during the lease to keep installed for the next one.",
+            value_name="BUNDLE_ID",
+            repeatable=true,
+            field=List(Text),
+          ),
+          @help.Arg::option(
+            "idle",
+            help="How long it stays booted and idle before it is shut down, in seconds.",
+            value_name="SECONDS",
+            default="600",
+            field=Whole,
+          ),
+        ],
+      )
+    Status =>
+      @help.CommandHelp::new(
+        "status",
+        group=by_the_agent,
+        text=(
+          #|Answers the pool as its file holds it: its limit, each simulator, and the leases waiting.
+          #|
+          #|It reads the pool's file and changes nothing. Answers `{"limit": 2, "devices": [{"udid": "…", "name": "simhangar iPhone 18 Pro", "runtime": "…", "device_type": "…", "state": "leased", "holder": 4242, "since": null, "idle_for": 600, "dirty": false, "on": []}], "queue": [{"pid": 4300, "since": 1797500000}]}`. A `state` is `booting`, `leased`, `idle` or `off`, or a word a newer simhangar wrote, whose simulator this one leaves alone. `holder` is the process it is leased to; `since`, in seconds since the epoch, when it became idle or was shut down; `dirty`, that its holder died and it is reset before its next lease; `on`, the services its lease turned on.
+        ),
+      )
+    Limit =>
+      @help.CommandHelp::new(
+        "limit",
+        group=by_the_agent,
+        text=(
+          #|Answers how many leases the pool holds at once, or sets it.
+          #|
+          #|The limit is the pool's own, kept in its file; `{const:limit_default}` until set, from 1 to `{const:limit_most}`. A lease past it waits in the queue. Where factorium runs, its resource `simhangar` mirrors it, with as many slots, which `doctor` checks. With no `count` it reads and answers `{"limit": 2}`. With one it writes it, under the pool's lock, and answers `{"limit": 3, "changed": true, "undo": ["simhangar limit 2"]}`; setting the limit it has answers `"changed": false` and no `undo`. A lower limit takes no lease back: leases past it end as their holders release them.
+        ),
+        args=[
+          @help.Arg::positional(
+            "count",
+            help="The new limit, from 1 to the most it allows.",
+            required=false,
+            field=Optional(Whole),
+          ),
+          @help.Arg::flag(
+            "dry-run",
+            help="Writes nothing: answers what setting it would.",
+            field=Switch,
+          ),
+        ],
+      )
     Doctor =>
       @help.CommandHelp::new(
         "doctor",
         group=by_the_agent,
         text=(
-          #|Says whether this machine can run `simhangar`: reads everything, changes nothing.
+          #|Says whether this Mac can run the pool: reads everything, changes nothing.
           #|
-          #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
+          #|It checks that `xcrun simctl` runs, that an iOS runtime is installed, new enough (18.5) for a trim to outlast a reboot, that the pool's file reads, that each simulator it holds is still listed, and, where `factorium` is on `PATH`, that its resource `simhangar` has as many slots as the pool's limit. Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
         ),
+      )
+    Reap =>
+      @help.CommandHelp::new(
+        "reap",
+        group=by_simhangar,
+        text=(
+          #|Shuts down the simulators idle past their time, after waiting `--after` seconds.
+          #|
+          #|`release` starts it, detached, so a simulator idle for its `--idle` time is shut down with no command run after. It settles the pool as every command does: frees the leases of holders that ended and drops waiters that ended, shuts down what is idle past its time and deletes a free simulator whose runtime is gone or replaced. A pool with no file holds nothing and is left without one. Answers `{"shut_down": ["<udid>"], "deleted": []}`.
+        ),
+        args=[
+          @help.Arg::option(
+            "after",
+            help="How long to wait first, in seconds.",
+            value_name="SECONDS",
+            default="0",
+            field=Whole,
+          ),
+        ],
       )
     Help =>
       @help.CommandHelp::new(
@@ -47,16 +231,26 @@ fn manual() -> @help.Help[Command] {
   @help.Help::new(
     @core.binary,
     text=(
-      #|Say here, in a sentence or two, what `simhangar` does and for whom.
+      #|`simhangar` keeps the iOS and iPadOS simulators agents test and draw in, on this Mac: each trimmed of the 204 system services nothing needs, a service turned on only for the lease that names it, and a pool that leases them out, one lease a simulator, as many at once as its limit.
+      #|
+      #|It needs Xcode and an iOS runtime (`xcodebuild -downloadPlatform iOS`), nothing else. Run `simhangar doctor` first on a new host, and `simhangar <command> --help` before a command's first run. A script leases and releases so:
+      #|
+      #|```sh
+      #|udid=$(simhangar lease --needs push | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
+      #|trap 'simhangar release "$udid" >/dev/null' EXIT
+      #|xcrun simctl install "$udid" MyApp.app
+      #|```
       #|
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
       #|{table:refusal}
-      #|
-      #|Run `simhangar doctor` first on a new host.
     ),
-    commands=[Doctor, Help],
-  ).table("refusal", @core.Refusal::all())
+    commands=[Lease, Release, Status, Limit, Doctor, Reap, Help],
+  )
+  .table("refusal", @core.Refusal::all())
+  .constant("limit_default", @core.default_limit)
+  .constant("limit_most", @core.most)
+  .topic(needs_topic())
 }
 
 ///|
@@ -95,7 +289,7 @@ fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 ///|
 /// Entry point: parse argv into a `Request`, carry it to `handle`, print its
 /// `Answer` with the exit code it derives.
-fn main {
+async fn main {
   let argv = @env.args()[1:].to_owned()
   if argv == ["--version"] {
     @output.markdown("\{@core.binary} \{version}")

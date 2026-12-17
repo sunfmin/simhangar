@@ -1,0 +1,263 @@
+// `xcrun simctl`, the one place that builds its command lines: what the
+// pool asks of a simulator, each call raising what it said when it fails.
+
+///|
+/// What a program the pool runs said when it failed.
+priv suberror Failed {
+  Failed(String)
+}
+
+///|
+/// How many `launchctl` calls run at once in one simulator.
+let lanes : Int32 = 8
+
+///|
+/// Runs `program` with `args`: its exit code, stdout and stderr.
+async fn run(
+  program : String,
+  args : Array[String],
+) -> (Int32, String, String) raise Failed {
+  let ran = @process.run(
+    program,
+    args,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  ) catch {
+    error => raise Failed("`\{line(program, args)}` could not run: \{error}")
+  }
+  let out = ran.stdout_text() catch { _ => "" }
+  let err = ran.stderr_text() catch { _ => "" }
+  (ran.exit_code, out, err)
+}
+
+///|
+/// `program` and `args` as a shell would write them, for a message.
+fn line(program : String, args : Array[String]) -> String {
+  ([program] + args).join(" ")
+}
+
+///|
+/// `xcrun simctl <args>`'s stdout; raises what it said when it fails,
+/// unless it says the simulator is `already` in that state.
+async fn simctl(args : Array[String], already? : String) -> String raise Failed {
+  let (code, out, err) = run("xcrun", ["simctl"] + args)
+  let done = already is Some(state) &&
+    (err + out).contains("current state: \{state}")
+  if code != 0 && !done {
+    raise Failed(
+      "`\{line("xcrun simctl", args)}` failed (\{code}): \{(err + out).trim()}",
+    )
+  }
+  out
+}
+
+///|
+/// `xcrun simctl list -j <what>`, read as JSON.
+async fn listing(what : Array[String]) -> Json raise Failed {
+  let out = simctl(["list", "-j"] + what)
+  @json.parse(out) catch {
+    error =>
+      raise Failed(
+        "`xcrun simctl list -j \{what.join(" ")}` is not JSON: \{error}",
+      )
+  }
+}
+
+///|
+/// The iOS runtimes installed, newest first.
+async fn runtimes() -> Array[@core.Runtime] raise Failed {
+  @core.runtimes(listing(["runtimes", "available"]))
+}
+
+///|
+/// Every simulator `simctl` lists.
+async fn listed() -> Array[@core.Listed] raise Failed {
+  @core.listed(listing(["devices"]))
+}
+
+///|
+/// Creates a simulator named `name` of `kind`: its udid.
+async fn create(name : String, kind : @core.Kind) -> String raise Failed {
+  let udid = simctl(["create", name, kind.device_type, kind.runtime]).trim()
+  if udid.is_empty() {
+    raise Failed("`xcrun simctl create` answered no udid")
+  }
+  udid.to_owned()
+}
+
+///|
+/// Boots `udid` unless it runs, and waits until it has booted, at most
+/// `within` seconds.
+async fn boot(udid : String, within : Int32) -> Unit raise Failed {
+  simctl(["boot", udid], already="Booted") |> ignore
+  let waited = @async.with_timeout_opt(within * 1000, () => {
+    simctl(["bootstatus", udid, "-b"])
+  }) catch {
+    Failed(why) => raise Failed(why)
+    error =>
+      raise Failed("`xcrun simctl bootstatus \{udid} -b` failed: \{error}")
+  }
+  if waited is None {
+    raise Failed(
+      "\{udid} did not finish booting within \{within}s (`xcrun simctl bootstatus \{udid} -b` was still waiting; a loaded host boots slowly)",
+    )
+  }
+}
+
+///|
+/// Shuts `udid` down, unless it is shut down.
+async fn shutdown(udid : String) -> Unit raise Failed {
+  simctl(["shutdown", udid], already="Shutdown") |> ignore
+}
+
+///|
+/// Shuts each of `udids` down, as far as `simctl` can: one it fails to is
+/// left to the next settle.
+async fn shut_down(udids : FixedArray[String]) -> Unit {
+  for udid in udids {
+    shutdown(udid) catch {
+      _ => ()
+    }
+  }
+}
+
+///|
+/// Shuts `udid` down, if it runs, and deletes it.
+async fn delete(udid : String) -> Unit raise Failed {
+  shutdown(udid) catch {
+    _ => ()
+  }
+  simctl(["delete", udid]) |> ignore
+}
+
+///|
+/// `launchctl <args>` in the simulator `udid`: its exit code and what it
+/// said.
+async fn launchctl(
+  udid : String,
+  args : Array[String],
+) -> (Int32, String) raise Failed {
+  let (code, out, err) = run(
+    "xcrun",
+    ["simctl", "spawn", udid, "launchctl"] + args,
+  )
+  (code, err + out)
+}
+
+///|
+/// The services disabled in `udid`, as `launchctl print-disabled system`
+/// says. Right after a boot launchd refuses for a few seconds ("Domain is
+/// tearing down", code 124): asked again after 1, 2, 4 and 8 seconds.
+async fn disabled(udid : String) -> Array[String] raise Failed {
+  for wait in [1000, 2000, 4000, 8000, 0] {
+    let (code, said) = launchctl(udid, ["print-disabled", "system"])
+    if code == 0 {
+      return @trim.disabled(said)
+    }
+    let settling = code == 124 ||
+      said.contains("code=124") ||
+      said.contains("Domain is tearing down")
+    if !settling || wait == 0 {
+      raise Failed(
+        "`launchctl print-disabled system` failed in \{udid} (\{code}): \{said.trim()}",
+      )
+    }
+    @async.sleep(wait)
+  }
+  []
+}
+
+///|
+/// Turns each of `labels` off in the booted `udid`, live: its disable
+/// override set, and its job booted out of the running boot session.
+async fn turn_off(udid : String, labels : Array[String]) -> Unit {
+  let calls = labels.map(label => {
+    async fn() {
+      launchctl(udid, ["disable", "system/\{label}"]) |> ignore
+      // 3, "No such process": not loaded, which is what is wanted.
+      launchctl(udid, ["bootout", "system/\{label}"]) |> ignore
+    }
+  })
+  @async.all(calls, max_concurrency=lanes) |> ignore
+}
+
+///|
+/// Turns each of `labels` on in the booted `udid`, live: its override
+/// lifted, and its job, where the runtime at `root` has one, loaded into
+/// the running boot session. A service with none is started by launchd
+/// when asked.
+async fn turn_on(udid : String, labels : Array[String], root : String) -> Unit {
+  let calls = labels.map(label => {
+    async fn() {
+      launchctl(udid, ["enable", "system/\{label}"]) |> ignore
+      for folder in ["LaunchDaemons", "LaunchAgents"] {
+        let plist = "\{root}/System/Library/\{folder}/\{label}.plist"
+        if root != "" && @fs.exists(plist) {
+          // 37, already loaded: what is wanted.
+          launchctl(udid, ["bootstrap", "system", plist]) |> ignore
+          break
+        }
+      }
+    }
+  })
+  @async.all(calls, max_concurrency=lanes) |> ignore
+}
+
+///|
+/// The bundle ids of the apps installed in `udid` beside the system's.
+async fn user_apps(udid : String) -> Array[String] raise Failed {
+  let said = simctl(["listapps", udid])
+  // listapps answers an old-style property list; plutil reads it as JSON.
+  let (_, json, err) = run("/bin/sh", [
+    "-c", "printf '%s' \"$1\" | plutil -convert json -o - -", "sh", said,
+  ])
+  let apps = @json.parse(json) catch {
+    _ =>
+      raise Failed(
+        "`xcrun simctl listapps \{udid}` answered no property list: \{err.trim()}",
+      )
+  }
+  guard apps is Object(apps) else { return [] }
+  let user = []
+  for bundle, app in apps {
+    if app is Object({ "ApplicationType": String("User"), .. }) {
+      user.push(bundle)
+    }
+  }
+  user.sort()
+  user
+}
+
+///|
+/// Resets `udid` to what a fresh simulator has, but its apps: every
+/// privacy grant revoked, the keychain emptied, the light appearance, the
+/// text size `large`, no increased contrast, no status bar override, no
+/// simulated location, an empty pasteboard and a `testmanagerd` just
+/// started.
+async fn reset(udid : String) -> Unit raise Failed {
+  for
+    args in [
+      ["privacy", udid, "reset", "all"],
+      ["keychain", udid, "reset"],
+      ["ui", udid, "appearance", "light"],
+      ["ui", udid, "content_size", "large"],
+      ["ui", udid, "increase_contrast", "disabled"],
+      ["status_bar", udid, "clear"],
+      ["location", udid, "clear"],
+      // The pasteboard's new contents, read on stdin: none.
+      ["pbcopy", udid],
+    ] {
+    simctl(args) |> ignore
+  }
+  // The simulator's launchd keeps the service in the domain of the host's
+  // user.
+  let (_, user, _) = run("id", ["-u"])
+  launchctl(udid, [
+    "kickstart",
+    "-k",
+    "user/\{user.trim()}/com.apple.testmanagerd",
+  ])
+  |> ignore
+}

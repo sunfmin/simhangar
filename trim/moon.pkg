@@ -1,0 +1,4 @@
+// What a trimmed simulator runs without, and which services each feature
+// needs: pure, no I/O. `moon prove` proves the contract of every public
+// function it can read.
+proof_enabled = true

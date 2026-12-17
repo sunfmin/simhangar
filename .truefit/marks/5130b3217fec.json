@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Before a simulator's first boot of the pool, simhangar writes its disable store, `com.apple.CoreSimulator.SimDevice.<udid>/disabled.plist` under `/private/var/tmp`, with every trimmed service disabled, as simslim's `disabled_store.go` does.",
+  "source": "docs/adr/0001-trim-by-the-disable-store.md:7",
+  "why": "how the trim is done; what it promises is boots-trimmed, the next sentence"
+}

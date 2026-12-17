@@ -1,0 +1,33 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "simhangar/trim"
+
+// Values
+pub fn disabled(String) -> Array[String]
+
+pub let kept : FixedArray[(String, String)]
+
+pub fn names() -> Array[String]
+
+pub fn needed(String) -> Array[String]
+
+pub fn still_off(Array[String], Array[String]) -> Array[String]
+
+pub fn store_entries(String) -> Array[(String, Bool)]
+
+pub fn to_turn_off(Array[String], Array[String]) -> Array[String]
+
+pub fn trimmed() -> Array[String]
+
+pub fn trimmed_store(String) -> String
+
+pub fn turned_on(Array[String]) -> Array[String]
+
+pub fn unknown(Array[String]) -> Array[String]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

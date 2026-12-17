@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs `xcrun` (the real one, or its stand-in, given first) and prints only
+# what simhangar reads of its answer, for truefit's contract: of a list of
+# runtimes, the device families of its iOS runtimes that simhangar leases;
+# of a list of devices, that it holds an object of them; of any other call,
+# whether it failed, as simhangar branches on its exit alone.
+xcrun=$1
+shift
+# A path given relative to the repo, run from another directory.
+case $xcrun in
+/*) ;;
+*/*) [ -e "$xcrun" ] || xcrun="$(cd "$(dirname "$0")/../.." && pwd)/$xcrun" ;;
+esac
+out=$("$xcrun" "$@" 2>/dev/null)
+code=$?
+if [ "$code" -ne 0 ]; then
+    echo failed
+    exit 0
+fi
+case "$*" in
+"simctl list -j runtimes available")
+    printf '%s\n' "$out" | /usr/bin/jq -r '.runtimes[] | select(.platform == "iOS")
+        | .supportedDeviceTypes[].productFamily | select(. == "iPhone" or . == "iPad")' | sort -u
+    ;;
+"simctl list -j devices")
+    printf '%s\n' "$out" | /usr/bin/jq -r '.devices | type'
+    ;;
+*) echo ok ;;
+esac

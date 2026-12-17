@@ -1,0 +1,149 @@
+#!/bin/sh
+# A stand-in for `xcrun simctl`, as simhangar drives it, first on PATH in
+# simhangar's tests. Its state is a directory, $FAKE_XCRUN_STATE (one made
+# under $TMPDIR when unset): `next`, the last udid number given, and for each
+# simulator a directory `devices/<udid>` holding `name`, `type`, `runtime`,
+# `state` (Shutdown or Booted), `disabled/` (a file for each label disabled, so calls at once never lose one) and `apps` (a
+# user app's bundle id a line). Each call is appended to `calls`. Like
+# launchd_sim, a boot reads the disable store under $SIMHANGAR_STORE_ROOT.
+# $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers.
+set -u
+state=${FAKE_XCRUN_STATE:-${TMPDIR:-/tmp}/fake-xcrun}
+mkdir -p "$state/devices"
+printf '%s\n' "$*" >>"$state/calls"
+[ "${1:-}" = simctl ] || { echo "xcrun: only simctl here" >&2; exit 64; }
+shift
+fault=${FAKE_XCRUN_FAULT:-}
+runtime=com.apple.CoreSimulator.SimRuntime.iOS-27-3
+
+device() {
+    dir="$state/devices/$1"
+    [ -d "$dir" ] || { echo "Invalid device: $1" >&2; exit 148; }
+}
+
+case "${1:-}" in
+list)
+    case "$*" in
+    "list -j runtimes available")
+        cat <<EOF
+{"runtimes": [{"identifier": "$runtime", "version": "27.3", "platform": "iOS", "runtimeRoot": "", "isAvailable": true,
+ "supportedDeviceTypes": [
+  {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro", "name": "iPhone 18 Pro", "productFamily": "iPhone"},
+  {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-mini-A20-Pro", "name": "iPad mini (A20 Pro)", "productFamily": "iPad"},
+  {"identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra", "name": "Apple Watch Ultra", "productFamily": "Apple Watch"}]}]}
+EOF
+        ;;
+    "list -j devices")
+        printf '{"devices": {"%s": [' "$runtime"
+        sep=""
+        for dir in "$state"/devices/*; do
+            [ -d "$dir" ] || continue
+            printf '%s{"udid": "%s", "name": "%s", "state": "%s", "isAvailable": true, "deviceTypeIdentifier": "%s"}' \
+                "$sep" "${dir##*/}" "$(cat "$dir/name")" "$(cat "$dir/state")" "$(cat "$dir/type")"
+            sep=", "
+        done
+        printf ']}}\n'
+        ;;
+    *) echo "list: not stood in for: $*" >&2; exit 64 ;;
+    esac
+    ;;
+create)
+    case "$3" in
+    *iPhone-18-Pro | *iPad-mini-A20-Pro | *Apple-Watch-Ultra) ;;
+    *) echo "Invalid device type: $3" >&2; exit 146 ;;
+    esac
+    n=$(( $(cat "$state/next" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" >"$state/next"
+    udid=$(printf '00000000-0000-0000-0000-%012d' "$n")
+    dir="$state/devices/$udid"
+    mkdir -p "$dir"
+    printf '%s' "$2" >"$dir/name"
+    printf '%s' "$3" >"$dir/type"
+    printf '%s' "$4" >"$dir/runtime"
+    printf 'Shutdown' >"$dir/state"
+    mkdir -p "$dir/disabled"
+    : >"$dir/apps"
+    echo "$udid"
+    ;;
+boot)
+    device "$2"
+    [ "$fault" = boot ] && { echo "Unable to boot device: launchd failed to respond (code=164)" >&2; exit 164; }
+    if [ "$(cat "$dir/state")" = Booted ]; then
+        echo "Unable to boot device in current state: Booted" >&2
+        exit 149
+    fi
+    printf 'Booted' >"$dir/state"
+    store="${SIMHANGAR_STORE_ROOT:-/private/var/tmp}/com.apple.CoreSimulator.SimDevice.$2/disabled.plist"
+    if [ -f "$store" ]; then
+        for label in $(awk -F"[<>]" "/<key>/ { key = \$3; next } /<true\\/>/ && key != \"\" { print key } { key = \"\" }" "$store"); do
+            : >"$dir/disabled/$label"
+        done
+    fi
+    ;;
+bootstatus)
+    device "$2"
+    ;;
+shutdown)
+    device "$2"
+    if [ "$(cat "$dir/state")" = Shutdown ]; then
+        echo "Unable to shutdown device in current state: Shutdown" >&2
+        exit 149
+    fi
+    printf 'Shutdown' >"$dir/state"
+    ;;
+delete)
+    device "$2"
+    rm -rf "$dir"
+    ;;
+install)
+    device "$2"
+    printf '%s\n' "$3" >>"$dir/apps"
+    ;;
+uninstall)
+    device "$2"
+    grep -vx "$3" "$dir/apps" >"$dir/apps.new" || true
+    mv "$dir/apps.new" "$dir/apps"
+    ;;
+listapps)
+    device "$2"
+    printf '{\n    "com.apple.Preferences" = {\n        ApplicationType = System;\n    };\n'
+    while read -r app; do
+        [ -n "$app" ] && printf '    "%s" = {\n        ApplicationType = User;\n    };\n' "$app"
+    done <"$dir/apps"
+    printf '}\n'
+    ;;
+privacy | keychain | ui | status_bar | location | pbcopy)
+    device "$2"
+    ;;
+spawn)
+    device "$2"
+    [ "$(cat "$dir/state")" = Booted ] || { echo "Unable to lookup in current state: Shutdown" >&2; exit 149; }
+    [ "$3" = launchctl ] || { echo "spawn: only launchctl here" >&2; exit 64; }
+    label=${5#system/}
+    case "$4" in
+    print-disabled)
+        echo "disabled services = {"
+        for file in "$dir"/disabled/*; do
+            [ -f "$file" ] && printf "\t\"%s\" => disabled\n" "${file##*/}"
+        done
+        echo "}"
+        ;;
+    disable)
+        : >"$dir/disabled/$label"
+        ;;
+    enable)
+        rm -f "$dir/disabled/$label"
+        ;;
+    bootout)
+        echo "Boot-out failed: 3: No such process" >&2
+        exit 3
+        ;;
+    bootstrap | kickstart) ;;
+    *) echo "launchctl: not stood in for: $4" >&2; exit 64 ;;
+    esac
+    ;;
+*)
+    echo "simctl: not stood in for: $*" >&2
+    exit 64
+    ;;
+esac
