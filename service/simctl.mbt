@@ -39,10 +39,13 @@ fn line(program : String, args : Array[String]) -> String {
 }
 
 ///|
-/// `xcrun simctl <args>`'s stdout; raises what it said when it fails.
-async fn simctl(args : Array[String]) -> String raise Failed {
+/// `xcrun simctl <args>`'s stdout; raises what it said when it fails,
+/// unless it says the simulator is `already` in that state.
+async fn simctl(args : Array[String], already? : String) -> String raise Failed {
   let (code, out, err) = run("xcrun", ["simctl"] + args)
-  if code != 0 {
+  let done = already is Some(state) &&
+    (err + out).contains("current state: \{state}")
+  if code != 0 && !done {
     raise Failed(
       "`\{line("xcrun simctl", args)}` failed (\{code}): \{(err + out).trim()}",
     )
@@ -88,11 +91,7 @@ async fn create(name : String, kind : @core.Kind) -> String raise Failed {
 /// Boots `udid` unless it runs, and waits until it has booted, at most
 /// `within` seconds.
 async fn boot(udid : String, within : Int32) -> Unit raise Failed {
-  let (code, out, err) = run("xcrun", ["simctl", "boot", udid])
-  let said = err + out
-  if code != 0 && !said.contains("current state: Booted") {
-    raise Failed("`xcrun simctl boot \{udid}` failed (\{code}): \{said.trim()}")
-  }
+  simctl(["boot", udid], already="Booted") |> ignore
   let waited = @async.with_timeout_opt(within * 1000, () => {
     simctl(["bootstatus", udid, "-b"])
   }) catch {
@@ -110,12 +109,17 @@ async fn boot(udid : String, within : Int32) -> Unit raise Failed {
 ///|
 /// Shuts `udid` down, unless it is shut down.
 async fn shutdown(udid : String) -> Unit raise Failed {
-  let (code, out, err) = run("xcrun", ["simctl", "shutdown", udid])
-  let said = err + out
-  if code != 0 && !said.contains("current state: Shutdown") {
-    raise Failed(
-      "`xcrun simctl shutdown \{udid}` failed (\{code}): \{said.trim()}",
-    )
+  simctl(["shutdown", udid], already="Shutdown") |> ignore
+}
+
+///|
+/// Shuts each of `udids` down, as far as `simctl` can: one it fails to is
+/// left to the next settle.
+async fn shut_down(udids : FixedArray[String]) -> Unit {
+  for udid in udids {
+    shutdown(udid) catch {
+      _ => ()
+    }
   }
 }
 
@@ -206,20 +210,13 @@ async fn turn_on(udid : String, labels : Array[String], root : String) -> Unit {
 async fn user_apps(udid : String) -> Array[String] raise Failed {
   let said = simctl(["listapps", udid])
   // listapps answers an old-style property list; plutil reads it as JSON.
-  let ran = @process.run(
-    "/bin/sh",
-    ["-c", "printf '%s' \"$1\" | plutil -convert json -o - -", "sh", said],
-    stdin=Empty,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  ) catch {
-    error => raise Failed("`plutil` could not run: \{error}")
-  }
-  let apps = @json.parse(ran.stdout_text() catch { _ => "" }) catch {
+  let (_, json, err) = run("/bin/sh", [
+    "-c", "printf '%s' \"$1\" | plutil -convert json -o - -", "sh", said,
+  ])
+  let apps = @json.parse(json) catch {
     _ =>
       raise Failed(
-        "`xcrun simctl listapps \{udid}` answered no property list: \{(ran.stderr_text() catch { _ => "" }).trim()}",
+        "`xcrun simctl listapps \{udid}` answered no property list: \{err.trim()}",
       )
   }
   guard apps is Object(apps) else { return [] }

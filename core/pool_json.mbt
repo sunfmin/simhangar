@@ -37,7 +37,7 @@ pub impl ToJson for Device with fn to_json(self) {
     "runtime": ToJson::to_json(self.runtime),
     "device_type": ToJson::to_json(self.device_type),
     "state": ToJson::to_json(self.state),
-    "holder": nullable(self.holder),
+    "holder": @help.nullable(self.holder),
     "since": match self.since {
       Some(since) => ToJson::to_json(since.to_double())
       None => Json::null()
@@ -108,7 +108,7 @@ pub impl @json.FromJson for Pool with fn from_json(json, path) {
     raise path.error("the pool is `{\"limit\", \"devices\", \"queue\"}`")
   }
   let limit = match object.get("limit") {
-    None => Limit::new(2)
+    None => Pool::empty().limit
     Some(limit) =>
       match whole(Some(limit)).bind(Limit::checked) {
         Some(limit) => limit
@@ -151,14 +151,5 @@ fn whole(json : Json?) -> Int32? {
     Some(int)
   } else {
     None
-  }
-}
-
-///|
-/// `value`, or `null`.
-fn nullable(value : Int32?) -> Json {
-  match value {
-    Some(value) => ToJson::to_json(value)
-    None => Json::null()
   }
 }

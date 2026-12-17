@@ -178,25 +178,17 @@ pub fn kind_of(
       },
     )
   }
-  for kind in chosen.types {
-    if kind.identifier == device || kind.name == device {
-      return Ok(
-        (
-          { runtime: chosen.identifier, device_type: kind.identifier, },
-          kind.name,
-        ),
-      )
-    }
+  let found = match
+    chosen.types
+    .iter()
+    .find_first(kind => kind.identifier == device || kind.name == device) {
+    Some(kind) => Some(kind)
+    None => chosen.types.iter().find_first(kind => kind.family == device)
   }
-  for kind in chosen.types {
-    if kind.family == device {
-      return Ok(
-        (
-          { runtime: chosen.identifier, device_type: kind.identifier, },
-          kind.name,
-        ),
-      )
-    }
+  if found is Some(kind) {
+    return Ok(
+      ({ runtime: chosen.identifier, device_type: kind.identifier, }, kind.name),
+    )
   }
   let names = chosen.types.iter().map(kind => "`\{kind.name}`").join(", ")
   Err(

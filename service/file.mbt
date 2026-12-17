@@ -127,11 +127,7 @@ async fn settle(
     ([], [])
   }
   let (pool, settled) = pool.settle(now(), dead, vanished, replaced)
-  for udid in settled.off {
-    shutdown(udid) catch {
-      _ => ()
-    }
-  }
+  shut_down(settled.off)
   for udid in settled.deleted {
     delete(udid) catch {
       _ => ()

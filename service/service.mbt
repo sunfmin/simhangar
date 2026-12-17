@@ -14,23 +14,20 @@ let resource : String = "simhangar"
 /// Answers every command: the one function the binary carries a `Request`
 /// to.
 pub async fn handle(request : @core.Request) -> @core.Answer {
-  let answer = try {
+  try {
     match request {
       Lease(device~, runtime~, needs~, holder~, boot_within~) =>
         lease(device, runtime, needs, holder, boot_within)
       Release(udid~, keep_app~, idle~) => release(udid, keep_app, idle)
-      Status => Ok(Status(read_pool()))
+      Status => @core.Answer::Status(read_pool())
       Limit(count~, dry_run~) => limit(count, dry_run)
-      Doctor => Ok(doctor())
+      Doctor => doctor()
       Reap(after~) => reap(after)
     }
   } catch {
-    Unreadable(why) => Err(unreadable(why))
-    Failed(why) => Err(failed(why))
-    error => Err(failed("\{error}"))
-  }
-  match answer {
-    Ok(answer) | Err(answer) => answer
+    Unreadable(why) => unreadable(why)
+    Failed(why) => failed(why)
+    error => failed("\{error}")
   }
 }
 
@@ -77,29 +74,25 @@ async fn lease(
   given : Array[String],
   holder : Int32?,
   boot_within : Int32,
-) -> Result[@core.Answer, @core.Answer] {
+) -> @core.Answer {
   let start = now_ms()
   let needs = needs_of(given)
   let unknown = @trim.unknown(needs)
   if !unknown.is_empty() {
-    return Err(
-      @core.Answer::refuse(
-        UnknownNeed,
-        "no feature is named \{unknown.map(name => "`\{name}`").join(", ")}",
-        "name one of \{@trim.names().join(", ")} (`simhangar help needs`)",
-      ),
+    return @core.Answer::refuse(
+      UnknownNeed,
+      "no feature is named \{unknown.map(name => "`\{name}`").join(", ")}",
+      "name one of \{@trim.names().join(", ")} (`simhangar help needs`)",
     )
   }
   let runtimes = runtimes()
   let (kind, type_name) = match @core.kind_of(runtimes, device, runtime) {
     Ok(found) => found
     Err(why) =>
-      return Err(
-        @core.Answer::refuse(
-          NoSimulator,
-          why,
-          "install an iOS runtime (`xcodebuild -downloadPlatform iOS`), or name one `xcrun simctl list runtimes available` lists, with a device type it lists",
-        ),
+      return @core.Answer::refuse(
+        NoSimulator,
+        why,
+        "install an iOS runtime (`xcodebuild -downloadPlatform iOS`), or name one `xcrun simctl list runtimes available` lists, with a device type it lists",
       )
   }
   let root = runtimes
@@ -135,12 +128,10 @@ async fn lease(
         let off = states.iter().flat_map(state => state.off.iter()).collect()
         if !off.is_empty() {
           put_back(udid, me, on)
-          return Err(
-            @core.Answer::refuse(
-              NeedsOff,
-              "\{udid}: these services were still disabled once turned on: \{off.join(", ")}",
-              "see `simhangar help needs`; the simulator was released to the pool, reset",
-            ),
+          return @core.Answer::refuse(
+            NeedsOff,
+            "\{udid}: these services were still disabled once turned on: \{off.join(", ")}",
+            "see `simhangar help needs`; the simulator was released to the pool, reset",
           )
         }
         let recorded = locked(pool => {
@@ -150,36 +141,30 @@ async fn lease(
           }
         })
         if !recorded {
-          return Err(
-            failed(
-              "\{udid} left the pool while it was leased: run `simhangar lease` again",
-            ),
+          return failed(
+            "\{udid} left the pool while it was leased: run `simhangar lease` again",
           )
         }
-        return Ok(
-          @core.Answer::Leased(
-            udid~,
-            name=read_pool().devices
-              .iter()
-              .find_first(device => device.udid == udid)
-              .map(device => device.name)
-              .unwrap_or(""),
-            device_type=kind.device_type,
-            runtime=kind.runtime,
-            from~,
-            needs=FixedArray::from_array(states),
-            turned_on=FixedArray::from_array(on),
-            untrimmed=FixedArray::from_array(untrimmed),
-            ms=(now_ms() - start).to_int(),
-          ),
+        return @core.Answer::Leased(
+          udid~,
+          name=read_pool().devices
+            .iter()
+            .find_first(device => device.udid == udid)
+            .map(device => device.name)
+            .unwrap_or(""),
+          device_type=kind.device_type,
+          runtime=kind.runtime,
+          from~,
+          needs=FixedArray::from_array(states),
+          turned_on=FixedArray::from_array(on),
+          untrimmed=FixedArray::from_array(untrimmed),
+          ms=(now_ms() - start).to_int(),
         )
       }
     }
   }
-  Err(
-    failed(
-      "no simulator of the pool booted and answered: \{said.join("; ")}; each that failed was deleted",
-    ),
+  failed(
+    "no simulator of the pool booted and answered: \{said.join("; ")}; each that failed was deleted",
   )
 }
 
@@ -199,11 +184,7 @@ async fn take(
       let (pool, lease) = pool.lease(kind, me, now())
       match lease {
         Create(off~) => {
-          for udid in off {
-            shutdown(udid) catch {
-              _ => ()
-            }
-          }
+          shut_down(off)
           let udid = create(name, kind)
           (
             pool.booting(udid, name, kind, me),
@@ -211,11 +192,7 @@ async fn take(
           )
         }
         Boot(udid, off~, reset~) => {
-          for udid in off {
-            shutdown(udid) catch {
-              _ => ()
-            }
-          }
+          shut_down(off)
           (pool, Some((udid, if reset { WasReset } else { WasOff })))
         }
         Ready(udid) => (pool, Some((udid, WasIdle)))
@@ -249,11 +226,10 @@ async fn ready(
   from : @core.Origin,
   boot_within : Int32,
 ) -> Array[String] {
-  let booted = match from {
+  match from {
     Created | WasOff => {
       write_store(udid)
       boot(udid, boot_within)
-      true
     }
     WasReset => {
       // One whose holder died while booting it is shut down.
@@ -264,11 +240,9 @@ async fn ready(
         boot(udid, boot_within)
       }
       clean(udid, []) |> ignore
-      false
     }
-    WasIdle => false
+    WasIdle => ()
   }
-  ignore(booted)
   let found = disabled(udid)
   let off = @trim.to_turn_off(found, [])
   if off.is_empty() {
@@ -280,14 +254,21 @@ async fn ready(
 
 ///|
 /// Uninstalls every app installed in `udid` but `keep`, then resets it:
-/// the apps uninstalled.
-async fn clean(udid : String, keep : Array[String]) -> Array[String] {
-  let uninstalled = user_apps(udid).filter(app => !keep.contains(app))
+/// the apps uninstalled, and those kept.
+async fn clean(
+  udid : String,
+  keep : Array[String],
+) -> (Array[String], Array[String]) {
+  let kept = []
+  let uninstalled = []
+  for app in user_apps(udid) {
+    (if keep.contains(app) { kept } else { uninstalled }).push(app)
+  }
   for app in uninstalled {
     simctl(["uninstall", udid, app]) |> ignore
   }
   reset(udid)
-  uninstalled
+  (uninstalled, kept)
 }
 
 ///|
@@ -343,7 +324,7 @@ async fn release(
   udid : String,
   keep : Array[String],
   idle : Int32,
-) -> Result[@core.Answer, @core.Answer] {
+) -> @core.Answer {
   let start = now_ms()
   let me = pid()
   let taken = locked(async fn(pool) {
@@ -354,20 +335,17 @@ async fn release(
     }
   })
   guard taken is Some(_) else {
-    return Err(
-      @core.Answer::refuse(
-        NotLeased,
-        "the pool holds no lease of \{udid}",
-        "release only the udid `simhangar lease` answered, once; `simhangar status` lists the pool",
-      ),
+    return @core.Answer::refuse(
+      NotLeased,
+      "the pool holds no lease of \{udid}",
+      "release only the udid `simhangar lease` answered, once; `simhangar status` lists the pool",
     )
   }
   let done = try {
-    let installed = user_apps(udid)
-    let uninstalled = clean(udid, keep)
+    let (uninstalled, kept) = clean(udid, keep)
     let off = @trim.to_turn_off(disabled(udid), [])
     turn_off(udid, off)
-    Ok((uninstalled, installed.filter(app => keep.contains(app)), off))
+    Ok((uninstalled, kept, off))
   } catch {
     Failed(why) => Err(why)
     error => Err("\{error}")
@@ -375,12 +353,10 @@ async fn release(
   match done {
     Err(why) => {
       discard(udid, me)
-      Err(
-        @core.Answer::refuse(
-          SimulatorFailed,
-          "\{udid} could not be reset, so it was deleted: \{why}",
-          "nothing to do: the next lease makes a simulator in its place",
-        ),
+      @core.Answer::refuse(
+        SimulatorFailed,
+        "\{udid} could not be reset, so it was deleted: \{why}",
+        "nothing to do: the next lease makes a simulator in its place",
       )
     }
     Ok((uninstalled, kept, off)) => {
@@ -393,14 +369,12 @@ async fn release(
       if idle > 0 {
         reap_detached(idle + 1) |> ignore
       }
-      Ok(
-        Released(
-          released=udid,
-          uninstalled=FixedArray::from_array(uninstalled),
-          kept=FixedArray::from_array(kept),
-          turned_off=FixedArray::from_array(off),
-          ms=(now_ms() - start).to_int(),
-        ),
+      Released(
+        released=udid,
+        uninstalled=FixedArray::from_array(uninstalled),
+        kept=FixedArray::from_array(kept),
+        turned_off=FixedArray::from_array(off),
+        ms=(now_ms() - start).to_int(),
       )
     }
   }
@@ -408,19 +382,14 @@ async fn release(
 
 ///|
 /// Answers the limit, or sets it to `count`.
-async fn limit(
-  count : Int32?,
-  dry_run : Bool,
-) -> Result[@core.Answer, @core.Answer] {
+async fn limit(count : Int32?, dry_run : Bool) -> @core.Answer {
   let current = read_pool().limit.get()
   guard count is Some(count) else {
-    return Ok(Limited(limit=current, changed=None, undo=None))
+    return Limited(limit=current, changed=None, undo=None)
   }
   guard @core.Limit::checked(count) is Some(wanted) else {
-    return Err(
-      @core.Answer::usage(
-        "the limit is a whole number from 1 to \{@core.most}, not \{count}",
-      ),
+    return @core.Answer::usage(
+      "the limit is a whole number from 1 to \{@core.most}, not \{count}",
     )
   }
   let before = if dry_run {
@@ -429,33 +398,29 @@ async fn limit(
     locked(pool => (pool.limited(wanted), pool.limit.get()))
   }
   let changed = before != count
-  Ok(
-    Limited(
-      limit=count,
-      changed=Some(changed),
-      undo=if changed { Some("simhangar limit \{before}") } else { None },
-    ),
+  Limited(
+    limit=count,
+    changed=Some(changed),
+    undo=if changed { Some("simhangar limit \{before}") } else { None },
   )
 }
 
 ///|
 /// Waits `after` seconds, then settles the pool.
-async fn reap(after : Int32) -> Result[@core.Answer, @core.Answer] {
+async fn reap(after : Int32) -> @core.Answer {
   if after > 0 {
     @async.sleep(after * 1000)
   }
   if !@fs.exists(file()) {
-    return Ok(Reaped(shut_down=[], deleted=[]))
+    return Reaped(shut_down=[], deleted=[])
   }
   let (off, deleted) = locked(async fn(pool) {
     let (pool, off, deleted) = settle(pool, listing=true)
     (pool, (off, deleted))
   })
-  Ok(
-    Reaped(
-      shut_down=FixedArray::from_array(off),
-      deleted=FixedArray::from_array(deleted),
-    ),
+  Reaped(
+    shut_down=FixedArray::from_array(off),
+    deleted=FixedArray::from_array(deleted),
   )
 }
 
@@ -497,13 +462,12 @@ async fn doctor() -> @core.Answer {
         fix: "if no pool leases it (`XDG_DATA_HOME=<its data directory> simhangar status`), delete it: `xcrun simctl delete \{udid}`",
       })
     }
-    for device in pool.devices {
-      if !listed.iter().any(simulator => simulator.udid == device.udid) {
-        findings.push({
-          finding: "the pool holds \{device.udid}, which `xcrun simctl list` no longer lists",
-          fix: "nothing to do: the next lease drops it from the pool",
-        })
-      }
+    let (vanished, _) = @core.gone(pool, listed)
+    for udid in vanished {
+      findings.push({
+        finding: "the pool holds \{udid}, which `xcrun simctl list` no longer lists",
+        fix: "nothing to do: the next lease drops it from the pool",
+      })
     }
   } catch {
     Failed(why) =>
