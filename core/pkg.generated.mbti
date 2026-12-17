@@ -12,7 +12,7 @@ pub let binary : String
 
 pub let default_limit : Int32
 
-pub fn gone(Pool, Array[Listed], Array[Runtime]) -> (Array[String], Array[String])
+pub fn gone(Pool, Array[Listed]) -> (Array[String], Array[String])
 
 pub let idle_seconds : Int32
 

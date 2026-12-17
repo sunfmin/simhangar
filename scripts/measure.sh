@@ -66,7 +66,8 @@ off_ms=$(printf '%s\n' "$off" | field ms)
 
 sleep 120
 pids=$(processes "$udid")
-count=$(printf '%s\n' "$pids" | grep -c .)
+count=$(printf "%s\n" "$pids" | grep -c . || true)
+[ "$count" -gt 0 ] || { echo "no process runs under the launchd_sim of $udid" >&2; exit 1; }
 args=$(printf '%s\n' "$pids" | sed 's/^/-p /' | tr '\n' ' ')
 json="$pool/footprint.json"
 # shellcheck disable=SC2086

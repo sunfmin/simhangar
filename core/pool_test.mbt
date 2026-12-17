@@ -339,7 +339,24 @@ test "a simulator another pool named is a stray, never taken" {
     runtime: iphone().runtime,
     device_type: iphone().device_type,
   })
-  listed.push({ ..listed[0], udid: "P", name: "iPhone 18 Pro" })
+  listed.push({ ..listed[0], udid: "P", name: "iPhone 18 Pro", })
   assert_eq(@core.strays(pool.pool, listed), ["L"])
   assert_eq(held(pool), [("A", Leased)])
+}
+
+///|
+test "a simulator of an older runtime still installed stays; one simctl lists unavailable goes" {
+  let pool = pool(3)
+  create(pool, "A", iphone(), 10, 1)
+  create(pool, "B", iphone(), 10, 2)
+  create(pool, "C", iphone(), 10, 3)
+  let listed : Array[@core.Listed] = ["A", "B"].map(udid => {
+    udid,
+    name: "simhangar iPhone 18 Pro",
+    state: "Booted",
+    available: udid == "A",
+    runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+    device_type: iphone().device_type,
+  })
+  assert_eq(@core.gone(pool.pool, listed), (["C"], ["B"]))
 }

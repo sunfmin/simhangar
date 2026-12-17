@@ -205,35 +205,20 @@ pub fn kind_of(
 }
 
 ///|
-/// Of the pool's simulators, those `simctl` no longer lists, and those
-/// whose runtime is gone (it lists them unavailable) or replaced: a newer
-/// iOS runtime of the same major version is installed (27.3 replaces 27.2;
-/// 26.4 stays beside 27).
+/// Of the pool's simulators, those `simctl` no longer lists, and those it
+/// lists unavailable: their runtime is gone, or replaced by an Xcode that
+/// no longer runs it. One of an older runtime still installed beside a
+/// newer one stays: a lease may name it with `--runtime`.
 pub fn gone(
   pool : Pool,
   listed : Array[Listed],
-  runtimes : Array[Runtime],
 ) -> (Array[String], Array[String]) {
   let vanished = []
   let replaced = []
   for device in pool.devices {
-    guard listed.iter().find_first(simulator => simulator.udid == device.udid)
-      is Some(simulator) else {
-      vanished.push(device.udid)
-      continue
-    }
-    let newer = match version_of(device.runtime) {
-      Some(version) =>
-        runtimes
-        .iter()
-        .any(runtime => {
-          runtime.version[0] == version[0] &&
-          compare(runtime.version, version) > 0
-        })
-      None => false
-    }
-    if !simulator.available || newer {
-      replaced.push(device.udid)
+    match listed.iter().find_first(simulator => simulator.udid == device.udid) {
+      None => vanished.push(device.udid)
+      Some(simulator) => if !simulator.available { replaced.push(device.udid) }
     }
   }
   (vanished, replaced)
@@ -247,8 +232,10 @@ pub fn gone(
 pub fn strays(pool : Pool, listed : Array[Listed]) -> Array[String] {
   listed
   .iter()
-  .filter(simulator => simulator.name.has_prefix(named) &&
-    !pool.devices.iter().any(device => device.udid == simulator.udid))
+  .filter(simulator => {
+    simulator.name.has_prefix(named) &&
+    !pool.devices.iter().any(device => device.udid == simulator.udid)
+  })
   .map(simulator => simulator.udid)
   .collect()
 }

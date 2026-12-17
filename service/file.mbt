@@ -120,9 +120,7 @@ async fn settle(
 ) -> (@core.Pool, Array[String], Array[String]) {
   let dead = pool.pids().filter(pid => !alive(pid))
   let (vanished, replaced) = if listing {
-    try {
-      @core.gone(pool, listed(), runtimes())
-    } catch {
+    @core.gone(pool, listed()) catch {
       _ => ([], [])
     }
   } else {

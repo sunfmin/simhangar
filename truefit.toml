@@ -94,9 +94,10 @@ why_forever = true
 [[promise]]
 name = "deleted-only-when"
 source = "docs/adr/0002-the-pool-and-its-file.md"
-says = "one is deleted only when its runtime is gone, or replaced by a newer one of the same major version, or when it failed its boot or its reset"
+says = "one is deleted only when `simctl` lists it unavailable (its runtime gone, or replaced by an Xcode that no longer runs it), or when it failed its boot or its reset"
 check = [
   "test a vanished simulator leaves the pool; only a free one of a replaced runtime is deleted",
+  "test a simulator of an older runtime still installed stays; one simctl lists unavailable goes",
   "test an idle simulator is shut down past its time and kept, then booted again",
   "test a simulator that does not boot is deleted, and the lease refused",
   "test a failed simulator is discarded by the command that holds it",
