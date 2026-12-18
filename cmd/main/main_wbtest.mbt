@@ -759,16 +759,21 @@ async test "a released simulator is shut down once idle past its time" {
     answer_in(exe, dir, ["release", udid, "--idle", "1"]) |> ignore
     let state = "\{dir}/xcrun/devices/\{udid}/state"
     assert_eq(@fs.read_text(state), "Booted")
-    // The reaper `release` started shuts it down after 2 s.
+    // The reaper `release` started shuts it down after 2 s, then writes the
+    // pool: wait for the pool to say so, the state settled, not the moment
+    // between the two.
+    let off = () => {
+      let (_, status, _) = answer_in(exe, dir, ["status"])
+      text(at(status, "devices") |> first, "state")
+    }
     for _ in 0..<50 {
-      if @fs.read_text(state) == "Shutdown" {
+      if off() == "off" {
         break
       }
       @async.sleep(100)
     }
+    assert_eq(off(), "off")
     assert_eq(@fs.read_text(state), "Shutdown")
-    let (_, status, _) = answer_in(exe, dir, ["status"])
-    assert_eq(text(at(status, "devices") |> first, "state"), "off")
   })
 }
 
