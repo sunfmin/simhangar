@@ -1,0 +1,34 @@
+{
+  "tree": "b37f903626dd9acb0cdab698ab8271e968971747+1c1ef2ec5ccb96f2",
+  "picker": "codex:01a287c3-fa07-7d63-801b-e3f9c35f36e2:default",
+  "author": "claude-code:539a6cd1-e087-5213-84e8-11766f2338a4:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/simctl.mbt:232:6: replace code != 0 with false in start_photos [m-edf8bace29d0f9d9]",
+        "why": "The failed-start test could accept a refusal after polling because it checks the fault, service name, and pool state without checking the kickstart diagnostic.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/simctl.mbt:243:20: replace && with || in start_photos [m-b262d2f275ad9292]",
+        "why": "The stand-in exercises neither crash signal in isolation, so either signal alone could incorrectly mark the library ready.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/simctl.mbt:243:13: replace == with != in start_photos [m-84b6dd3ff50774a6]",
+        "why": "The stand-in reaches readiness through error 3302, so rejecting a genuine exit-134 NSInvalidArgumentException could go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/simctl.mbt:246:8: replace !said.contains(\"PHPhotosErrorDomain] 3301\") with false in start_photos [m-52451b6a520379bc]",
+        "why": "The tests supply opening or missing-file replies, leaving the immediate refusal for an unexpected addmedia reply untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 45
+}

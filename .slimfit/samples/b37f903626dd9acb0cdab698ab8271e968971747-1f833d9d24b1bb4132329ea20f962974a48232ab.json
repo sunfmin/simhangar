@@ -1,0 +1,34 @@
+{
+  "tip": "b37f903626dd9acb0cdab698ab8271e968971747",
+  "from": "1f833d9d24b1bb4132329ea20f962974a48232ab",
+  "pool": 15,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:129:40: replace && with || in lease [m-314873cf834ad012]",
+        "outcome": "killed",
+        "at": "129:40"
+      },
+      {
+        "name": "service/simctl.mbt:242:8: replace said.contains(\"PHPhotosErrorDomain] 3302\") || (code == 134 && said.contains(\"NSInvalidArgumentException\")) with false in start_photos [m-b7cb4be895ee860c]",
+        "outcome": "killed",
+        "at": "242:8"
+      },
+      {
+        "name": "service/service.mbt:134:12: replace photos is Some(why) with true in lease [m-21ba438c77d50355]",
+        "outcome": "unviable",
+        "at": "134:12"
+      },
+      {
+        "name": "service/service.mbt:129:25: replace off.is_empty() && needs.contains(\"photos\") with false in lease [m-1da7e00529693ad1]",
+        "outcome": "killed",
+        "at": "129:25"
+      },
+      {
+        "name": "service/simctl.mbt:239:59: replace * with / in start_photos [m-067392928260b6e8]",
+        "outcome": "killed",
+        "at": "239:59"
+      }
+    ]
+  }
+}

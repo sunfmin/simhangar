@@ -457,6 +457,70 @@ async test "a lease whose photo library's assetsd does not start is refused, and
 }
 
 ///|
+/// The environment beside `env_in` in which `xcrun simctl addmedia` exits
+/// `code` saying `said` on stderr, as the real one may, and every other call
+/// goes to the stand-in: a wrapper of it first on `PATH`, made in `dir`.
+async fn addmedia_says(
+  dir : String,
+  code : Int32,
+  said : String,
+) -> Map[String, String] {
+  let repo = @env.current_dir().unwrap_or(".")
+  if !@fs.exists("\{dir}/addmedia") {
+    @fs.mkdir("\{dir}/addmedia")
+  }
+  @fs.write_text(
+    "\{dir}/addmedia/xcrun",
+    (
+      $|#!/bin/sh
+      $|[ "${2:-}" = addmedia ] && { echo "$ADDMEDIA_SAID" >&2; exit \{code}; }
+      $|exec \{repo}/tests/standins/xcrun "$@"
+      $|
+    ),
+  )
+  chmod("755", "\{dir}/addmedia/xcrun")
+  {
+    "PATH": "\{dir}/addmedia:\{repo}/tests/standins:/usr/bin:/bin",
+    "ADDMEDIA_SAID": said,
+  }
+}
+
+///|
+async test "a lease that needs photos takes simctl ending on the missing file as ready, and refuses an answer that is neither" {
+  let exe = binary()
+  @scratch.with_dir("photos-answers", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let lease = ["lease", "--holder", holder.to_string(), "--needs", "photos"]
+    // On some simulators the library, ready, ends simctl on the missing
+    // file by an uncaught exception (134).
+    let crash = "*** Terminating app due to uncaught exception 'NSInvalidArgumentException'"
+    let (code, leased, _) = answer_in(
+      exe,
+      dir,
+      lease,
+      extra=addmedia_says(dir, 134, crash),
+    )
+    assert_eq(code, 0, msg=leased.stringify())
+    answer_in(exe, dir, ["release", text(leased, "udid"), "--idle", "600"])
+    |> ignore
+    // The same words with another code, and any other answer, is neither
+    // opening nor ready: refused at once.
+    let (code, refused, _) = answer_in(
+      exe,
+      dir,
+      lease,
+      extra=addmedia_says(dir, 1, crash),
+    )
+    assert_eq(code, 6, msg=refused.stringify())
+    assert_true(
+      text(refused, "error").contains("answered neither"),
+      msg=refused.stringify(),
+    )
+  })
+}
+
+///|
 async test "a release whose photo library cannot be restored is refused, and the simulator deleted" {
   let exe = binary()
   @scratch.with_dir("photos-fail", async fn(dir) {
