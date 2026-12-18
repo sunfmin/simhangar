@@ -31,6 +31,11 @@ pub(all) enum Refusal {
 }
 
 ///|
+/// How long, in seconds, a lease that needs `photos` waits for the photo
+/// library's `com.apple.assetsd` to run once started.
+pub let photos_within : Int32 = 120
+
+///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
   [
@@ -69,7 +74,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     SimulatorFailed =>
       "`xcrun simctl` failed to create, boot, reset or shut down a simulator: the message holds what it said. A simulator that failed its boot or its reset was deleted, and the next lease makes one in its place."
     NeedsOff =>
-      "A need's services were still disabled once the lease had turned them on: the message names them. The simulator was released, reset, to the pool."
+      "A need's services were still disabled once the lease had turned them on, or the photo library took no import within \{photos_within} s of the start of its `com.apple.assetsd`: the message names them, or what `simctl addmedia` said. The simulator was released, reset, to the pool."
     NotLeased =>
       "The pool holds no lease of that udid: it was released already, or never leased, or its holder ended and the pool freed it."
     PoolUnreadable =>

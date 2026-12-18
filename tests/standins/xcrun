@@ -6,7 +6,10 @@
 # `state` (Shutdown or Booted), `disabled/` (a file for each label disabled, so calls at once never lose one), `apps` (a
 # user app's bundle id a line) and `data/Media`, its photo library, copied at
 # its creation from the runtime's `SampleContent/Media` (`runtime/` in the
-# state, holding one sample photo). Each call is appended to `calls`. Like
+# state, holding one sample photo), `running/` (a file for each service a
+# kickstart started; like launchd_sim, enabling one does not start it) and
+# `primed`, there once a request has opened the photo library of the
+# assetsd running. Each call is appended to `calls`. Like
 # launchd_sim, a boot reads the disable store under $SIMHANGAR_STORE_ROOT.
 # $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers.
 set -u
@@ -65,7 +68,7 @@ create)
     printf '%s' "$3" >"$dir/type"
     printf '%s' "$4" >"$dir/runtime"
     printf 'Shutdown' >"$dir/state"
-    mkdir -p "$dir/disabled" "$dir/data"
+    mkdir -p "$dir/disabled" "$dir/running" "$dir/data"
     cp -R -p "$state/runtime/SampleContent/Media" "$dir/data/Media"
     : >"$dir/apps"
     echo "$udid"
@@ -127,10 +130,22 @@ getenv)
     ;;
 addmedia)
     device "$2"
-    # Photos' assetsd imports it: refused while it is disabled.
-    [ -f "$dir/disabled/com.apple.assetsd" ] && { echo "An error was encountered processing the command (domain=com.apple.CoreSimulator.LaunchdSimError, code=133)" >&2; exit 133; }
+    # Photos' assetsd imports it: refused while it does not run, and, as
+    # the real one, the first request to one just started is refused too
+    # (it opens the library: `primed`), importing nothing.
+    if [ ! -f "$dir/running/com.apple.assetsd" ] || [ ! -f "$dir/primed" ]; then
+        [ -f "$dir/running/com.apple.assetsd" ] && : >"$dir/primed"
+        echo "Failed to import '${3:-}', error [PHPhotosErrorDomain] 3301: The operation couldn’t be completed. (PHPhotosErrorDomain error 3301.)" >&2
+        echo "An error was encountered processing the command (domain=com.apple.CoreSimulator.LaunchdSimError, code=133):" >&2
+        exit 133
+    fi
     shift 2
     for file in "$@"; do
+        [ -e "$file" ] || {
+            echo "Failed to import '$file', error [PHPhotosErrorDomain] 3302: The operation couldn’t be completed. (PHPhotosErrorDomain error 3302.)" >&2
+            echo "An error was encountered processing the command (domain=com.apple.CoreSimulator.LaunchdSimError, code=133):" >&2
+            exit 133
+        }
         cp "$file" "$dir/data/Media/DCIM/100APPLE/"
     done
     ;;
@@ -152,6 +167,8 @@ spawn)
         ;;
     disable)
         : >"$dir/disabled/$label"
+        rm -f "$dir/running/$label"
+        [ "$label" = com.apple.assetsd ] && rm -f "$dir/primed"
         ;;
     enable)
         rm -f "$dir/disabled/$label"
@@ -160,7 +177,13 @@ spawn)
         echo "Boot-out failed: 3: No such process" >&2
         exit 3
         ;;
-    bootstrap | kickstart) ;;
+    kickstart)
+        # The last argument names the service: started unless disabled.
+        for last in "$@"; do :; done
+        label=${last#system/}
+        if [ "$label" = "$last" ] || [ -f "$dir/disabled/$label" ]; then :; else : >"$dir/running/$label" || exit 1; fi
+        ;;
+    bootstrap) ;;
     *) echo "launchctl: not stood in for: $4" >&2; exit 64 ;;
     esac
     ;;

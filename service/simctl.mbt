@@ -206,6 +206,55 @@ async fn turn_on(udid : String, labels : Array[String], root : String) -> Unit {
 }
 
 ///|
+/// The photo library's service, which every import goes through.
+let assetsd : String = "com.apple.assetsd"
+
+///|
+/// A path no file is at, which `simctl addmedia` is asked to import to see
+/// whether the photo library takes an import.
+let no_photo : String = "/nonexistent/simhangar-photo-library-probe.jpg"
+
+///|
+/// Starts the photo library's `assetsd` in `udid` and waits, at most
+/// `@core.photos_within` seconds from its start, until the library takes an
+/// import: none when it does, else why not.
+///
+/// Even started, the first import asked of `assetsd` fails at once
+/// (PHPhotosErrorDomain 3301, launchd_sim's code 133), adding nothing, as it
+/// opens the library; the next waits while the library migrates (up to 25 s
+/// measured), then imports. So it asks `simctl addmedia` to import a file
+/// that is not there: 3301, not ready; 3302, the missing file, ready; or,
+/// ready on some simulators, simctl ends on the missing file by an uncaught
+/// exception (134), having added nothing, and macOS keeps that crash's
+/// report.
+async fn start_photos(udid : String) -> String? raise Failed {
+  let (code, said) = launchctl(udid, ["kickstart", "system/\{assetsd}"])
+  if code != 0 {
+    return Some(
+      "`launchctl kickstart system/\{assetsd}` failed (\{code}): \{said.trim()}",
+    )
+  }
+  let start = now_ms()
+  let mut last = ""
+  while now_ms() - start < @core.photos_within.to_int64() * 1000 {
+    let (code, out, err) = run("xcrun", ["simctl", "addmedia", udid, no_photo])
+    let said = (err + out).trim().to_owned()
+    if said.contains("PHPhotosErrorDomain] 3302") ||
+      (code == 134 && said.contains("NSInvalidArgumentException")) {
+      return None
+    }
+    if !said.contains("PHPhotosErrorDomain] 3301") {
+      return Some(
+        "`xcrun simctl addmedia` of a missing file answered neither that the library is opening (3301) nor that the file is missing (3302) (\{code}): \{said}",
+      )
+    }
+    last = said
+    @async.sleep(500)
+  }
+  Some("it still answered: \{last}")
+}
+
+///|
 /// The bundle ids of the apps installed in `udid` beside the system's.
 async fn user_apps(udid : String) -> Array[String] raise Failed {
   let said = simctl(["listapps", udid])

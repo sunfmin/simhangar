@@ -70,6 +70,11 @@ args = ["simctl", "addmedia", "00000000-0000-0000-0000-00000000dead", "/dev/null
 env = { FAKE_XCRUN_STATE = "state" }
 
 [[standin.case]]
+name = "kickstart-unknown"
+args = ["simctl", "spawn", "00000000-0000-0000-0000-00000000dead", "launchctl", "kickstart", "system/com.apple.assetsd"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
 name = "listapps-unknown"
 args = ["simctl", "listapps", "00000000-0000-0000-0000-00000000dead"]
 env = { FAKE_XCRUN_STATE = "state" }
@@ -173,4 +178,15 @@ check = [
   "test at its limit a lease waits in the queue, first come first served",
 ]
 why = "each step runs alone under the exclusive lock of pool.lock, and reads which processes run inside it"
+why_forever = true
+
+[[promise]]
+name = "photos-take-an-import"
+source = "docs/adr/0001-trim-by-the-disable-store.md"
+says = "`photos` is on only once the photo library takes an import"
+check = [
+  "test a lease that needs photos answers once its photo library takes an import",
+  "test a lease whose photo library's assetsd does not start is refused, and the simulator put back",
+]
+why = "the stand-in of xcrun refuses the first import of an assetsd just started, as the real one does; its contract runs `kickstart` and `addmedia` against the real simctl"
 why_forever = true

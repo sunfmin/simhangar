@@ -126,6 +126,19 @@ async fn lease(
       }
       Ok((untrimmed, on, states)) => {
         let off = states.iter().flat_map(state => state.off.iter()).collect()
+        let photos = if off.is_empty() && needs.contains("photos") {
+          start_photos(udid)
+        } else {
+          None
+        }
+        if photos is Some(why) {
+          put_back(udid, me, on)
+          return @core.Answer::refuse(
+            NeedsOff,
+            "\{udid}: the photo library took no import within \{@core.photos_within}s of the start of its \{assetsd}: \{why}",
+            "run the lease again; `simhangar doctor` checks `xcrun simctl` works here; the simulator was released to the pool, reset",
+          )
+        }
         if !off.is_empty() {
           put_back(udid, me, on)
           return @core.Answer::refuse(

@@ -7,15 +7,16 @@
     "create-unknown-type": "agree",
     "devices": "agree",
     "getenv-unknown": "agree",
+    "kickstart-unknown": "agree",
     "listapps-unknown": "agree",
     "runtimes": "agree"
   },
-  "date": "2026-12-17",
-  "digest": "375f142e0fae9b5080e49f35ad4f92cd8eca01f0bfb4b378ba2dfe7332e370e0",
+  "date": "2026-12-18",
+  "digest": "c71e6d3d3db3995b591cd4b5aea2db46c6121639c680304d6ac584ad2ae541e1",
   "inputs": {
     "tests/standins/shape": "cd9cc16e7da600dd34126c8ed950d7dc883bd3a399308aa6dc3e35b4ff134d10",
-    "tests/standins/xcrun": "0ad776c7400e11fe58543453d13e790ddb3f8129de3b841664843aac830ebb0b",
-    "truefit.toml [[standin]]": "1fa9b72c6c8876619816848ddd5cb2f12fb5a7b0555dd0cbc3cec18c8be44388"
+    "tests/standins/xcrun": "a81d00132ad1ebc5f45967fd10d8a1a2df91b9c25559ad4cdb1efcfcddbf9677",
+    "truefit.toml [[standin]]": "e318f93d37bfa4efb35a5dd88673cb5f2c8ba252a749c0cb4ef3a53ea695782d"
   },
   "target": null,
   "version": "usage: simctl [--set <path>] [--profiles <path>] <subcommand> ..."
