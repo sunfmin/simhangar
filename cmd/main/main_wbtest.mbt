@@ -401,6 +401,62 @@ async test "a release brings back a fresh photo library after a lease that had p
 }
 
 ///|
+async test "a lease that needs photos answers once its photo library takes an import" {
+  let exe = binary()
+  @scratch.with_dir("photos-ready", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let (code, leased, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+      "--needs",
+      "photos",
+    ])
+    assert_eq(code, 0, msg=leased.stringify())
+    let udid = text(leased, "udid")
+    // The stand-in refuses an import while assetsd does not run, as
+    // launchd_sim does (code 133): the first one, at once, imports.
+    @fs.write_text("\{dir}/IMG_0002.JPG", "added")
+    xcrun_in(dir, ["simctl", "addmedia", udid, "\{dir}/IMG_0002.JPG"])
+    assert_eq(photos_in(dir, udid), ["IMG_0001.JPG", "IMG_0002.JPG"])
+  })
+}
+
+///|
+async test "a lease whose photo library's assetsd does not start is refused, and the simulator put back" {
+  let exe = binary()
+  @scratch.with_dir("photos-stopped", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let (_, leased, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+    ])
+    let udid = text(leased, "udid")
+    answer_in(exe, dir, ["release", udid, "--idle", "600"]) |> ignore
+    // The stand-in cannot start a service when it cannot mark it running.
+    let running = "\{dir}/xcrun/devices/\{udid}/running"
+    chmod("555", running)
+    defer @async.protect_from_cancel(() => chmod("755", running))
+    let (code, refused, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+      "--needs",
+      "photos",
+    ])
+    assert_eq(code, 6, msg=refused.stringify())
+    assert_eq(text(at(refused, "faults") |> first, "code"), "needs_off")
+    assert_true(text(refused, "error").contains("com.apple.assetsd"))
+    let (_, status, _) = answer_in(exe, dir, ["status"])
+    let device = at(status, "devices") |> first
+    assert_eq((text(device, "udid"), text(device, "state")), (udid, "idle"))
+  })
+}
+
+///|
 async test "a release whose photo library cannot be restored is refused, and the simulator deleted" {
   let exe = binary()
   @scratch.with_dir("photos-fail", async fn(dir) {
