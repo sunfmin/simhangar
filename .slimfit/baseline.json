@@ -52,6 +52,12 @@
       "metric": "uncovered_lines",
       "level": 602.0,
       "reason": "the rise (160 -> 595) is simhangar#1's landing (bb0c9e7): the service effect layer (service/*.mbt, cmd/main's main) over xcrun simctl and the pool file, run only through the built binary by main_wbtest, where coverage does not see it; its spans are kept as such (simhangar#12 tasks 1-4). The pure core's uncovered spans got fast tests (tasks 5-6)"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "test_seconds",
+      "level": 12.375,
+      "reason": "the rise (0.97s -> 4.5-12.4s) is simhangar#1's service and the fixes since (#4, #7, #9, #10, #11): main_wbtest drives the built binary end to end against the xcrun and factorium shell stand-ins (lease, release, photos, the queue, the reaper), each test real processes whose CPU is what it checks; no test sleeps on CPU, and the binary's build is one 28 ms no-op per test. Now 7.9s"
     }
   ],
   "measured": {
