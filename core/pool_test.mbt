@@ -450,3 +450,62 @@ test "a runtime of its own device leases by its identifier; a version or none na
     Ok(plain),
   )
 }
+
+///|
+test "simctl's simulators are read under their runtime; one whose runtime is gone is unavailable" {
+  let json = @json.parse(
+    (
+      #|{"devices": {
+      #|  "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
+      #|    {"udid": "A", "name": "simhangar iPhone 18", "state": "Booted",
+      #|     "isAvailable": true,
+      #|     "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18"},
+      #|    {"name": "no udid"}],
+      #|  "com.apple.CoreSimulator.SimRuntime.iOS-26-4": [
+      #|    {"udid": "B", "name": "simhangar iPad", "isAvailable": false}],
+      #|  "broken": {}}}
+    ),
+  )
+  assert_eq(@core.listed(json), [
+    {
+      udid: "A",
+      name: "simhangar iPhone 18",
+      state: "Booted",
+      available: true,
+      runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+      device_type: "com.apple.CoreSimulator.SimDeviceType.iPhone-18",
+    },
+    {
+      udid: "B",
+      name: "simhangar iPad",
+      state: "",
+      available: false,
+      runtime: "com.apple.CoreSimulator.SimRuntime.iOS-26-4",
+      device_type: "",
+    },
+  ])
+  assert_eq(@core.listed(@json.parse("{\"runtimes\": []}")), [])
+}
+
+///|
+test "a runtime not installed is refused naming those that are; none installed says so" {
+  let json = @json.parse(
+    (
+      #|{"runtimes": [
+      #|  {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-2"},
+      #|  {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-4"}]}
+    ),
+  )
+  assert_eq(
+    @core.kind_of(@core.runtimes(json), "iPhone", Some("25.0")).map(found => {
+      found.1
+    }),
+    Err(
+      "no installed iOS runtime is `25.0`; installed: `com.apple.CoreSimulator.SimRuntime.iOS-27-2`, `com.apple.CoreSimulator.SimRuntime.iOS-26-4`",
+    ),
+  )
+  assert_eq(
+    @core.kind_of([], "iPhone", None).map(found => found.1),
+    Err("no iOS simulator runtime is installed"),
+  )
+}

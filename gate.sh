@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 35, 388c390ee1c18679: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 38, 1abbca9faf85071e: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # The definition of "may land": the same wherever it runs
 # (`tide-cli help gate`).
 set -eu
@@ -26,7 +26,15 @@ moon prove
 scripts/scratch-left.sh sweep
 TIDE_CLI_SCRATCH=$(scripts/scratch-left.sh run)
 export TIDE_CLI_SCRATCH
-trap 'scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
+# Every process this run starts, each inheriting that directory, is ended
+# before it returns, however it ends: a test's helper that leaves the
+# session factorium ends with the gate (setsid), or a build tool that puts
+# its compilers in groups of their own, would write into the checkout after
+# it is gone (scripts/procs-left.sh). By the trap, and by a watcher in a
+# session of its own, which a gate ended by a signal leaves running 5 s: a
+# SIGKILL runs no trap, and a limit's misses what starts meanwhile.
+watcher=$(scripts/procs-left.sh watch "$TIDE_CLI_SCRATCH" $$)
+trap 'ended=$?; [ "$ended" -ge 128 ] || kill "$watcher" 2>/dev/null; scripts/procs-left.sh end "$TIDE_CLI_SCRATCH" $$ "$watcher"; scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM

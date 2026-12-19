@@ -67,3 +67,67 @@ test "an optional field is its value or null, never MoonBit's array" {
   assert_eq(ToJson::to_json(unset).stringify(), "{\"text\":\"t\",\"id\":null}")
   assert_eq(round_trip(unset), unset)
 }
+
+///|
+test "each command's answer is its fields, and reads back as that answer" {
+  let leased = @core.Answer::Leased(
+    udid="U",
+    name="n",
+    device_type="t",
+    runtime="r",
+    from=WasReset,
+    needs=[{ feature: "photos", off: ["p"], }, { feature: "push", off: [], }],
+    turned_on=["s"],
+    untrimmed=["u"],
+    ms=7,
+  )
+  assert_eq(
+    ToJson::to_json(leased).stringify(),
+    "{\"udid\":\"U\",\"name\":\"n\",\"device_type\":\"t\",\"runtime\":\"r\",\"from\":\"reset\",\"needs\":[{\"feature\":\"photos\",\"on\":false,\"off\":[\"p\"]},{\"feature\":\"push\",\"on\":true,\"off\":[]}],\"turned_on\":[\"s\"],\"untrimmed\":[\"u\"],\"ms\":7}",
+  )
+  assert_eq(round_trip(leased), leased)
+  let released = @core.Answer::Released(
+    released="U",
+    uninstalled=["a"],
+    kept=["k"],
+    turned_off=["s"],
+    ms=3,
+  )
+  assert_eq(
+    ToJson::to_json(released).stringify(),
+    "{\"released\":\"U\",\"uninstalled\":[\"a\"],\"kept\":[\"k\"],\"turned_off\":[\"s\"],\"ms\":3}",
+  )
+  assert_eq(round_trip(released), released)
+  let reaped = @core.Answer::Reaped(shut_down=["a"], deleted=["b"])
+  assert_eq(
+    ToJson::to_json(reaped).stringify(),
+    "{\"shut_down\":[\"a\"],\"deleted\":[\"b\"]}",
+  )
+  assert_eq(round_trip(reaped), reaped)
+}
+
+///|
+test "a limit answers whether it changed and its undo only when it was set" {
+  let read = @core.Answer::Limited(limit=4, changed=None, undo=None)
+  assert_eq(ToJson::to_json(read).stringify(), "{\"limit\":4}")
+  assert_eq(round_trip(read), read)
+  let set = @core.Answer::Limited(
+    limit=2,
+    changed=Some(true),
+    undo=Some("simhangar limit 4"),
+  )
+  assert_eq(
+    ToJson::to_json(set).stringify(),
+    "{\"limit\":2,\"changed\":true,\"undo\":[\"simhangar limit 4\"]}",
+  )
+  assert_eq(round_trip(set), set)
+}
+
+///|
+test "each refusal exits with its own code; a refusal naming no fault with 1" {
+  let codes = @core.Refusal::all().map(code => {
+    @core.Answer::refuse(code, "m", "f").exit_code().get()
+  })
+  assert_eq(codes, [2, 3, 4, 5, 6, 7, 8])
+  assert_eq(@core.Answer::Refused(error="e", faults=[]).exit_code().get(), 1)
+}

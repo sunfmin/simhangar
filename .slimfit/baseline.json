@@ -1,21 +1,95 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 3911,
-      "test_lines": 1583,
-      "tests": 68,
+      "prod_lines": 3923,
+      "test_lines": 1795,
+      "tests": 78,
       "failures": 0,
       "test_seconds": 0.971,
-      "covered_lines": 795,
+      "covered_lines": 911,
       "uncovered_lines": 160
     }
   },
   "loosened": [],
   "kept": [],
+  "kept_files": [
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "prod_lines": 301,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "deep enough: it is the manual (each command's help, args and topics, from which help/ generates core's Request) and tide-cli's thin main that carries a Request to service's one handle; its size is the manual's text and its churn the manual following each feature, nothing a deeper interface would hold"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/listing.mbt",
+      "prod_lines": 196,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "deep enough: pure readings of simctl's JSON behind a few functions (runtimes, listed, kind_of, gone, strays), each tested through them in core's tests; its churn was runtime choice for single-device runtimes and unavailable simulators, each a rule the functions already hold, nothing a deeper interface would hide better"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "prod_lines": 415,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "deepened in simhangar#12: doctor's decisions moved to core::diagnose; what is left is the effect layer behind one function, handle(Request) -> Answer, every decision of lease, release, the queue and the reaper already the pure core's (pool, listing, trim), so its size is the I/O itself"
+    }
+  ],
+  "kept_spans": [
+    {
+      "suite": "moonbit",
+      "file": "service/simctl.mbt",
+      "start": 20,
+      "end": 340,
+      "hash": "6ceca523bdc67e15",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins/xcrun: every function here spawns xcrun simctl or launchctl and reads its answer, so a fast in-process test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/file.mbt",
+      "start": 27,
+      "end": 136,
+      "hash": "219ef90838d1153d",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (the pool file read, locked and settled across leases, the limit and the reaper; 'a pool with no file is reaped empty...' for a missing and a broken file): it is the pool file's lock and the clock, I/O a fast in-process test could only run, not assert"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 259,
+      "end": 337,
+      "hash": "e4c0d213104a4ed2",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (--version, --help, an unknown command refused with exit 2, every command's request and answer): the binary's main, finish and exit, which coverage does not record in the process that spawns it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 13,
+      "end": 483,
+      "hash": "3d47d06f0cb73ee1",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (lease, release, reap, limit, doctor tests against the xcrun and factorium stand-ins): the service is the effect layer, every line spawns xcrun or touches the pool file, so a fast in-process test could only run it, not assert what it decides; doctor's decisions are core's diagnose, tested fast"
+    }
+  ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 602.0,
+      "reason": "the rise (160 -> 595) is simhangar#1's landing (bb0c9e7): the service effect layer (service/*.mbt, cmd/main's main) over xcrun simctl and the pool file, run only through the built binary by main_wbtest, where coverage does not see it; its spans are kept as such (simhangar#12 tasks 1-4). The pure core's uncovered spans got fast tests (tasks 5-6)"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "test_seconds",
+      "level": 12.375,
+      "reason": "the rise (0.97s -> 4.5-12.4s) is simhangar#1's service and the fixes since (#4, #7, #9, #10, #11): main_wbtest drives the built binary end to end against the xcrun and factorium shell stand-ins (lease, release, photos, the queue, the reaper), each test real processes whose CPU is what it checks; no test sleeps on CPU, and the binary's build is one 28 ms no-op per test. Now 7.9s"
+    }
+  ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 602,
-      "test_seconds": 12.375
+      "uncovered_lines": 491,
+      "test_seconds": 7.255
     }
   }
 }

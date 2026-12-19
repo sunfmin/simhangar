@@ -7,10 +7,6 @@
 let tries : Int32 = 2
 
 ///|
-/// The factorium resource that mirrors the pool's limit.
-let resource : String = "simhangar"
-
-///|
 /// Answers every command: the one function the binary carries a `Request`
 /// to.
 pub async fn handle(request : @core.Request) -> @core.Answer {
@@ -441,90 +437,15 @@ async fn reap(after : Int32) -> @core.Answer {
 }
 
 ///|
-/// What is wrong on this Mac for the pool, each with its fix.
+/// What is wrong on this Mac for the pool, each with its fix: the pool's
+/// file, `simctl` and factorium read here, judged by `@core.diagnose`.
 async fn doctor() -> @core.Answer {
-  let findings : Array[@core.Finding] = []
-  let pool = read_pool() catch {
-    Unreadable(why) => {
-      findings.push({
-        finding: why,
-        fix: "run `brew upgrade sunfmin/tap/simhangar`; if the newest does not read it either, delete the file while no lease runs",
-      })
-      @core.Pool::empty()
-    }
-    _ => @core.Pool::empty()
+  let pool = Ok(read_pool()) catch {
+    Unreadable(why) => Err(why)
+    _ => Ok(@core.Pool::empty())
   }
-  try {
-    let runtimes = runtimes()
-    match @core.newest(runtimes) {
-      None =>
-        findings.push({
-          finding: "no iOS simulator runtime is installed",
-          fix: "install one: `xcodebuild -downloadPlatform iOS`",
-        })
-      Some(newest) =>
-        if newest.version[0] < 18 ||
-          (newest.version[0] == 18 && newest.version.get(1).unwrap_or(0) < 5) {
-          findings.push({
-            finding: "the newest iOS runtime, `\{newest.identifier}`, keeps no service off past a reboot (18.5 is the first that does)",
-            fix: "install a newer one: `xcodebuild -downloadPlatform iOS`",
-          })
-        }
-    }
-    let listed = listed()
-    for udid in @core.strays(pool, listed) {
-      findings.push({
-        finding: "`xcrun simctl` lists \{udid}, named by a pool of simhangar, and this pool does not hold it: another data directory's pool, or one this pool lost",
-        fix: "if no pool leases it (`XDG_DATA_HOME=<its data directory> simhangar status`), delete it: `xcrun simctl delete \{udid}`",
-      })
-    }
-    let (vanished, _) = @core.gone(pool, listed)
-    for udid in vanished {
-      findings.push({
-        finding: "the pool holds \{udid}, which `xcrun simctl list` no longer lists",
-        fix: "nothing to do: the next lease drops it from the pool",
-      })
-    }
-  } catch {
-    Failed(why) =>
-      findings.push({
-        finding: why,
-        fix: "install Xcode, and select it: `sudo xcode-select -s /Applications/Xcode.app`",
-      })
-  }
-  match factorium_slots() {
-    Absent => ()
-    Unknown(why) =>
-      findings.push({
-        finding: "factorium's resources could not be read: \{why}",
-        fix: "run `factorium settings --resource \{resource}` and see that it answers",
-      })
-    Slots(None) =>
-      findings.push({
-        finding: "factorium declares no resource `\{resource}`, which mirrors the pool's limit of \{pool.limit.get()}",
-        fix: "factorium settings --resource \{resource} --slots \{pool.limit.get()} --note 'the pool of simhangar'",
-      })
-    Slots(Some(slots)) =>
-      if slots != pool.limit.get() {
-        findings.push({
-          finding: "factorium's resource `\{resource}` has \{slots} slots, and the pool's limit is \{pool.limit.get()}",
-          fix: "factorium settings --resource \{resource} --slots \{pool.limit.get()}, or `simhangar limit \{slots}`",
-        })
-      }
-  }
-  Doctor(findings=FixedArray::from_array(findings))
-}
-
-///|
-/// What factorium says of the resource that mirrors the pool.
-priv enum Factorium {
-  /// No factorium on `PATH`, or one that refuses its settings to this
-  /// process, a factorium worker's: the check is the owner's, as is its fix.
-  Absent
-  /// Its answer did not read.
-  Unknown(String)
-  /// The resource's slots; none when it declares no such resource.
-  Slots(Int32?)
+  let simctl = Ok((runtimes(), listed())) catch { Failed(why) => Err(why) }
+  Doctor(findings=@core.diagnose(pool, simctl, factorium_slots()))
 }
 
 ///|
@@ -532,8 +453,8 @@ priv enum Factorium {
 /// --resource` declares it: that answers every resource declared, at once,
 /// where `factorium doctor`'s `resources` is its heavy queue's, which learns
 /// of one only later.
-async fn factorium_slots() -> Factorium {
-  let asked = "factorium settings --resource \{resource}"
+async fn factorium_slots() -> @core.Declared {
+  let asked = "factorium settings --resource \{@core.resource}"
   let (code, out, err) = run("/bin/sh", [
     "-c",
     "command -v factorium >/dev/null || exit 127; \{asked}",
@@ -552,11 +473,12 @@ async fn factorium_slots() -> Factorium {
   match json {
     Object({ "error": Object({ "code": String("guarded"), .. }), .. }) => Absent
     Object({ "resources": Object(resources), .. }) if code == 0 =>
-      match resources.get(resource) {
+      match resources.get(@core.resource) {
         None => Slots(None)
         Some(Object({ "slots": Number(slots, ..), .. })) =>
           Slots(Some(slots.to_int()))
-        Some(_) => Unknown("factorium's resource `\{resource}` has no slots")
+        Some(_) =>
+          Unknown("factorium's resource `\{@core.resource}` has no slots")
       }
     _ => Unknown("`\{asked}` answered no `resources` (\{code}): \{out.trim()}")
   }

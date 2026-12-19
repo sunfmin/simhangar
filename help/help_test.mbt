@@ -105,19 +105,26 @@ test "parse reads each kind of argument, from argv, env and defaults" {
 test "parse refuses a value an argument does not list" {
   assert_eq(
     refused(["launch", "7", "--mode", "warp"]),
-    "`--mode` takes `fast`, `slow`, not `warp`",
+    "`--mode` takes `fast`, `slow`, not `warp`; run `t launch --help`",
   )
   assert_eq(
     refused(["fetch", "some"]),
-    "`<verb>` takes `one`, `all`, not `some`",
+    "`<verb>` takes `one`, `all`, not `some`; run `t fetch --help`",
   )
 }
 
 ///|
-test "parse refuses what argparse cannot read, pointing at --help" {
-  for argv in [[], ["nosuch"], ["launch"], ["launch", "7", "--mode"]] {
+test "parse refuses what argparse cannot read, pointing at the help of the command named" {
+  for
+    case in [
+      ([], "--help"),
+      (["nosuch"], "--help"),
+      (["launch"], "launch --help"),
+      (["launch", "7", "--mode"], "launch --help"),
+    ] {
+    let (argv, help) = case
     let why = refused(argv)
-    assert_true(why.has_suffix("; run `t --help`"), msg=why)
+    assert_true(why.has_suffix("; run `t \{help}`"), msg=why)
     assert_false(why.has_prefix("error: "), msg=why)
   }
 }
