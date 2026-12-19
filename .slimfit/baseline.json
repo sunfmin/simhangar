@@ -12,6 +12,16 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_spans": [
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 17,
+      "end": 561,
+      "hash": "8009bdefd16f99c0",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (lease, release, reap, limit, doctor tests against the xcrun and factorium stand-ins): the service is the effect layer, every line spawns xcrun or touches the pool file, so a fast in-process test could only run it, not assert what it decides"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 602,
