@@ -1,0 +1,7 @@
+{
+  "tree": "be291f9170b96d38bc358c6150519560eba19015+d1fba762150c532c",
+  "picker": "codex:01a28f09-ecc3-7573-856b-825a80df154d:default",
+  "author": "claude-code:3232f450-6060-5bf3-bd5c-182b41abce51:opus",
+  "none": "The new tests explicitly check runtimes below, at and above 18.5, matching and mismatched slots, and help hints for known and unknown commands, covering every listed mutation.",
+  "added_lines": 110
+}
