@@ -12,6 +12,16 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_files": [
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "prod_lines": 301,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "deep enough: it is the manual (each command's help, args and topics, from which help/ generates core's Request) and tide-cli's thin main that carries a Request to service's one handle; its size is the manual's text and its churn the manual following each feature, nothing a deeper interface would hold"
+    }
+  ],
   "kept_spans": [
     {
       "suite": "moonbit",
