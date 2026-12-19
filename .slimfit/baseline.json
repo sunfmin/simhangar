@@ -28,6 +28,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "deep enough: pure readings of simctl's JSON behind a few functions (runtimes, listed, kind_of, gone, strays), each tested through them in core's tests; its churn was runtime choice for single-device runtimes and unavailable simulators, each a rule the functions already hold, nothing a deeper interface would hide better"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "prod_lines": 415,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "deepened in simhangar#12: doctor's decisions moved to core::diagnose; what is left is the effect layer behind one function, handle(Request) -> Answer, every decision of lease, release, the queue and the reaper already the pure core's (pool, listing, trim), so its size is the I/O itself"
     }
   ],
   "kept_spans": [
