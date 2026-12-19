@@ -20,6 +20,14 @@
       "end": 561,
       "hash": "8009bdefd16f99c0",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (lease, release, reap, limit, doctor tests against the xcrun and factorium stand-ins): the service is the effect layer, every line spawns xcrun or touches the pool file, so a fast in-process test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/simctl.mbt",
+      "start": 20,
+      "end": 340,
+      "hash": "6ceca523bdc67e15",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins/xcrun: every function here spawns xcrun simctl or launchctl and reads its answer, so a fast in-process test could only run it, not assert what it decides"
     }
   ],
   "measured": {
