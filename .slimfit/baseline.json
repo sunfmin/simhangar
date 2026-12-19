@@ -46,6 +46,14 @@
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (--version, --help, an unknown command refused with exit 2, every command's request and answer): the binary's main, finish and exit, which coverage does not record in the process that spawns it"
     }
   ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 602.0,
+      "reason": "the rise (160 -> 595) is simhangar#1's landing (bb0c9e7): the service effect layer (service/*.mbt, cmd/main's main) over xcrun simctl and the pool file, run only through the built binary by main_wbtest, where coverage does not see it; its spans are kept as such (simhangar#12 tasks 1-4). The pure core's uncovered spans got fast tests (tasks 5-6)"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 602,

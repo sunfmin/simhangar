@@ -122,3 +122,12 @@ test "a limit answers whether it changed and its undo only when it was set" {
   )
   assert_eq(round_trip(set), set)
 }
+
+///|
+test "each refusal exits with its own code; a refusal naming no fault with 1" {
+  let codes = @core.Refusal::all().map(code => {
+    @core.Answer::refuse(code, "m", "f").exit_code().get()
+  })
+  assert_eq(codes, [2, 3, 4, 5, 6, 7, 8])
+  assert_eq(@core.Answer::Refused(error="e", faults=[]).exit_code().get(), 1)
+}
