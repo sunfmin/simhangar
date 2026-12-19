@@ -36,6 +36,14 @@
       "end": 136,
       "hash": "219ef90838d1153d",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (the pool file read, locked and settled across leases, the limit and the reaper; 'a pool with no file is reaped empty...' for a missing and a broken file): it is the pool file's lock and the clock, I/O a fast in-process test could only run, not assert"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 259,
+      "end": 337,
+      "hash": "e4c0d213104a4ed2",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (--version, --help, an unknown command refused with exit 2, every command's request and answer): the binary's main, finish and exit, which coverage does not record in the process that spawns it"
     }
   ],
   "measured": {
