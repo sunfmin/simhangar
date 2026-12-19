@@ -20,6 +20,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "deep enough: it is the manual (each command's help, args and topics, from which help/ generates core's Request) and tide-cli's thin main that carries a Request to service's one handle; its size is the manual's text and its churn the manual following each feature, nothing a deeper interface would hold"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/listing.mbt",
+      "prod_lines": 196,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "deep enough: pure readings of simctl's JSON behind a few functions (runtimes, listed, kind_of, gone, strays), each tested through them in core's tests; its churn was runtime choice for single-device runtimes and unavailable simulators, each a rule the functions already hold, nothing a deeper interface would hide better"
     }
   ],
   "kept_spans": [
