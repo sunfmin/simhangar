@@ -166,3 +166,19 @@ test "a request naming no such command, or a verb it lacks, is refused naming it
     Err("no command `status all`"),
   )
 }
+
+///|
+test "a request whose verb is no string, or that lacks a field it needs, is refused" {
+  assert_eq(
+    request_of("{\"command\":\"status\",\"verb\":1}"),
+    Err("a request's `verb` is a string"),
+  )
+  assert_eq(
+    request_of("{\"command\":\"release\",\"keep_app\":[]}"),
+    Err("the request names no `udid`"),
+  )
+  assert_eq(
+    request_of("{\"command\":\"release\",\"udid\":\"U\",\"keep_app\":[]}"),
+    Ok(Release(udid="U", keep_app=[], idle=600)),
+  )
+}
