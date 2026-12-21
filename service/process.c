@@ -1,11 +1,40 @@
 // What the pool asks of processes that MoonBit's core does not answer:
 // this process's id and its parent's, whether a process still runs, and
 // starting `simhangar reap` detached, in a session of its own, so the end
-// of the script that released a simulator does not end it.
+// of the script that released a simulator does not end it. Windows, which
+// has no simulators, builds with stand-ins: there this process holds what
+// it leases (no parent is asked), and no reap is started detached
+// (`simhangar_reap_detached` answers -1, as when one could not be).
+#include <stdint.h>
+
+#ifdef _WIN32
+#include <process.h>
+#include <windows.h>
+
+int32_t simhangar_pid(void) { return (int32_t)_getpid(); }
+
+int32_t simhangar_parent(void) { return (int32_t)_getpid(); }
+
+// 1 when `pid` runs, else 0.
+int32_t simhangar_alive(int32_t pid) {
+  if (pid <= 0) return 0;
+  HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+  if (h == NULL) return GetLastError() == ERROR_ACCESS_DENIED ? 1 : 0;
+  DWORD code = 0;
+  int32_t running = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
+  CloseHandle(h);
+  return running;
+}
+
+int32_t simhangar_reap_detached(int32_t seconds) {
+  (void)seconds;
+  return -1;
+}
+
+#else
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/wait.h>
@@ -58,3 +87,4 @@ int32_t simhangar_reap_detached(int32_t seconds) {
   execv(path, argv);
   _exit(127);
 }
+#endif
