@@ -352,3 +352,23 @@ test "request_source writes a command's verbs as an enum of their own" {
     ),
   )
 }
+
+///|
+test "a topic's `#` heading, or one nested past `######`, is a fault; one fenced is text" {
+  let titled = manual().topic(
+    @help.Topic::new("auth", "Signing in.\n\n# Title"),
+  )
+  assert_eq(faults(() => titled.topic_help("auth")), [
+    "topic `auth`: a `#` heading; the manual writes the title, start sections at `##`",
+  ])
+  let deep = manual().topic(
+    @help.Topic::new("auth", "Signing in.\n\n###### Deep"),
+  )
+  assert_eq(faults(() => deep.manual()), [
+    "topic `auth`: the heading `###### Deep` would sit past `######` in the manual",
+  ])
+  let fenced = manual().topic(
+    @help.Topic::new("auth", "Signing in.\n\n```\n# Not a heading\n```"),
+  )
+  assert_true(fenced.topic_help("auth").contains("\n# Not a heading\n"))
+}
