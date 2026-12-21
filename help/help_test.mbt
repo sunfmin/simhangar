@@ -272,3 +272,83 @@ test "a topic that does not open with a sentence is a fault" {
   }
   @help.check(manual().topic(@help.Topic::new("auth", "Signing in.")))
 }
+
+///|
+/// A command with verbs, a field of its own on one and one beside both:
+/// what [@help.Help::request_source] writes as a verb enum.
+enum Note {
+  Note
+}
+
+///|
+impl @help.Command for Note with fn help(_) {
+  @help.CommandHelp::new("note", group="Run by the agent", text="Notes.", args=[
+    @help.Arg::positional("verb", help="What to do.", values=[
+      (
+        "add", "Adds one note to the notebook the tool keeps, at its end, after every note it already holds.",
+      ),
+      ("list", "Lists them."),
+    ]),
+    @help.Arg::option("text", help="The note.", field=Text, verbs=["add"]),
+    @help.Arg::option("book", help="Which one.", field=Optional(Text)),
+  ])
+}
+
+///|
+test "request_source writes a command's verbs as an enum of their own" {
+  let m = @help.Help::new("t", text="Does things.", commands=[Note::Note])
+  inspect(
+    m.request_source(rewrite="w"),
+    content=(
+      #|// Generated from the manual by `w`: never edit it by hand.
+      #|
+      #|///|
+      #|/// A command, as data: what the binary parsed, one variant per command of
+      #|/// the manual, each field declared by an argument of the command.
+      #|#derive(Eq, Debug)
+      #|pub(all) enum Request {
+      #|  /// `note`, as `--help` says.
+      #|  Note(NoteVerb, book~ : String?)
+      #|}
+      #|
+      #|///|
+      #|/// The verbs of `note`.
+      #|#derive(Eq, Debug)
+      #|pub(all) enum NoteVerb {
+      #|  /// `note add`: Adds one note to the notebook the tool keeps, at its end,
+      #|  /// after every note it already holds.
+      #|  Add(text~ : String)
+      #|  /// `note list`: Lists them.
+      #|  List
+      #|}
+      #|
+      #|///|
+      #|/// The request as JSON: its command under `command`, its verb under `verb`,
+      #|/// its fields beside them, an optional field `null` when `None`.
+      #|pub impl ToJson for Request with fn to_json(self) {
+      #|  match self {
+      #|    Note(Add(text~), book~) =>
+      #|      @help.tagged("note", [("text", ToJson::to_json(text)), ("book", @help.nullable(book))], verb="add")
+      #|    Note(List, book~) =>
+      #|      @help.tagged("note", [("book", @help.nullable(book))], verb="list")
+      #|  }
+      #|}
+      #|
+      #|///|
+      #|/// The request `json` holds, every key known: what [ToJson] writes, an
+      #|/// optional field or a flag also left out.
+      #|pub impl @json.FromJson for Request with fn from_json(json, path) {
+      #|  let fields = @help.Fields::new(json, path)
+      #|  let request : Request = match (fields.command(), fields.verb()) {
+      #|    ("note", Some("add")) =>
+      #|      Note(Add(text=fields.need("text")), book=fields.optional("book"))
+      #|    ("note", Some("list")) => Note(List, book=fields.optional("book"))
+      #|    (command, verb) => raise fields.unknown(command, verb)
+      #|  }
+      #|  fields.end()
+      #|  request
+      #|}
+      #|
+    ),
+  )
+}
