@@ -1,0 +1,7 @@
+{
+  "tree": "0a490868d7f46a6151afae8ff4e7564403080e75+d1fba762150c532c",
+  "picker": "codex:01a29952-08b5-7150-bb36-e12397b8ec80:default",
+  "author": "claude-code:76eadc84-731b-5a5e-a015-d81a3ced1e99:opus",
+  "none": "The new white-box test asserts both OS branches, skips missing and empty PATH entries, selects the first existing executable, and checks fallback, exposing all six listed mutants.",
+  "added_lines": 14
+}
