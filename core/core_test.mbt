@@ -131,3 +131,38 @@ test "each refusal exits with its own code; a refusal naming no fault with 1" {
   assert_eq(codes, [2, 3, 4, 5, 6, 7, 8])
   assert_eq(@core.Answer::Refused(error="e", faults=[]).exit_code().get(), 1)
 }
+
+///|
+/// The request `text` holds, or why it is refused.
+fn request_of(text : String) -> Result[@core.Request, String] {
+  let read : @core.Request = @json.from_json(@json.parse(text)) catch {
+    @json.JsonDecodeError((_, why)) => return Err(why)
+    e => return Err("\{e}")
+  }
+  Ok(read)
+}
+
+///|
+test "a request's optional field is None when null or left out, its value when given" {
+  assert_eq(
+    request_of("{\"command\":\"limit\",\"count\":null}"),
+    Ok(Limit(count=None, dry_run=false)),
+  )
+  assert_eq(
+    request_of("{\"command\":\"limit\"}"),
+    Ok(Limit(count=None, dry_run=false)),
+  )
+  assert_eq(
+    request_of("{\"command\":\"limit\",\"count\":3,\"dry_run\":true}"),
+    Ok(Limit(count=Some(3), dry_run=true)),
+  )
+}
+
+///|
+test "a request naming no such command, or a verb it lacks, is refused naming it" {
+  assert_eq(request_of("{\"command\":\"nosuch\"}"), Err("no command `nosuch`"))
+  assert_eq(
+    request_of("{\"command\":\"status\",\"verb\":\"all\"}"),
+    Err("no command `status all`"),
+  )
+}
