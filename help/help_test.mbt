@@ -372,3 +372,87 @@ test "a topic's `#` heading, or one nested past `######`, is a fault; one fenced
   )
   assert_true(fenced.topic_help("auth").contains("\n# Not a heading\n"))
 }
+
+///|
+/// A command that is its help alone, for the faults [@help.check] finds in
+/// its arguments' fields.
+struct Made(@help.CommandHelp)
+
+///|
+impl @help.Command for Made with fn help(self) {
+  self.0
+}
+
+///|
+/// The faults of a tool `t` whose one command, `make`, takes `args`.
+fn made_faults(
+  args : Array[@help.Arg],
+  request~ : Bool = true,
+) -> Array[String] {
+  let made = Made(
+    @help.CommandHelp::new(
+      "make",
+      group="Run by the agent",
+      text="Makes one.",
+      args~,
+      request~,
+    ),
+  )
+  try
+    @help.check(@help.Help::new("t", text="Does things.", commands=[made]))
+  catch {
+    Faults(faults) => faults
+  } noraise {
+    _ => []
+  }
+}
+
+///|
+test "a field its argument cannot fill, or whose key is the request's tag, is a fault" {
+  assert_eq(
+    made_faults([
+      @help.Arg::flag("dry", help="Dry.", field=Text),
+      @help.Arg::option("tag", help="A tag.", field=List(Text)),
+      @help.Arg::option("do", help="What.", field=Text, key="command"),
+    ]),
+    [
+      "`--dry` of `t make`: a flag's field, and only a flag's, is `Switch`", "`--tag <tag>` of `t make`: a `List` field is a repeatable option's",
+      "`--do <do>` of `t make`: its key `command` is the request's tag",
+    ],
+  )
+  assert_eq(
+    made_faults(
+      [@help.Arg::option("name", help="A name.", field=Text)],
+      request=false,
+    ),
+    [
+      "`--name <name>` of `t make` declares a field, and the command is no request",
+    ],
+  )
+}
+
+///|
+test "two fields of one key are a fault only where one verb takes both" {
+  let twice = (first : Array[String], second : Array[String]) => {
+    [
+      @help.Arg::positional("verb", help="What to do.", values=[
+        ("add", "Adds."),
+        ("list", "Lists."),
+      ]),
+      @help.Arg::option("text", help="One.", field=Text, verbs=first),
+      @help.Arg::option(
+        "note",
+        help="Two.",
+        field=Text,
+        key="text",
+        verbs=second,
+      ),
+    ]
+  }
+  let second = ["`--note <note>` of `t make`: a second field `text`"]
+  assert_eq(made_faults(twice(["add"], ["add", "list"])), second)
+  assert_eq(made_faults(twice([], ["add"])), second)
+  assert_eq(made_faults(twice(["add"], [])), second)
+  // One verb's field apart from the other's: the manual is whole.
+  assert_eq(made_faults(twice(["add"], ["list"])), [])
+}

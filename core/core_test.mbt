@@ -182,3 +182,57 @@ test "a request whose verb is no string, or that lacks a field it needs, is refu
     Ok(Release(udid="U", keep_app=[], idle=600)),
   )
 }
+
+///|
+test "a request's JSON names each field as its option does, and reads back" {
+  let lease = @core.Request::Lease(
+    device="iPad",
+    runtime=Some("26.1"),
+    needs=["push"],
+    holder=None,
+    boot_within=90,
+  )
+  assert_eq(ToJson::to_json(lease), {
+    "command": "lease",
+    "device": "iPad",
+    "runtime": "26.1",
+    "needs": ["push"],
+    "holder": null,
+    "boot_within": 90,
+  })
+  assert_eq(round_trip(lease), lease)
+  let release = @core.Request::Release(udid="U", keep_app=["a"], idle=5)
+  assert_eq(ToJson::to_json(release), {
+    "command": "release",
+    "udid": "U",
+    "keep_app": ["a"],
+    "idle": 5,
+  })
+  assert_eq(round_trip(release), release)
+  let limit = @core.Request::Limit(count=Some(3), dry_run=true)
+  assert_eq(ToJson::to_json(limit), {
+    "command": "limit",
+    "count": 3,
+    "dry_run": true,
+  })
+  assert_eq(round_trip(limit), limit)
+}
+
+///|
+test "how a lease was had is one word, read back; another word is refused" {
+  let words : Array[(@core.Origin, String)] = [
+    (WasIdle, "idle"),
+    (WasReset, "reset"),
+    (WasOff, "off"),
+    (Created, "new"),
+  ]
+  for pair in words {
+    let (origin, word) = pair
+    assert_eq(ToJson::to_json(origin), Json::string(word))
+    assert_eq(round_trip(origin), origin)
+  }
+  let read : Result[@core.Origin, String] = Ok(@json.from_json("borrowed")) catch {
+    @json.JsonDecodeError((_, why)) => Err(why)
+  }
+  assert_eq(read, Err("`from` is `idle`, `reset`, `off` or `new`"))
+}
