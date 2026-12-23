@@ -430,3 +430,29 @@ test "a field its argument cannot fill, or whose key is the request's tag, is a 
     ],
   )
 }
+
+///|
+test "two fields of one key are a fault only where one verb takes both" {
+  let twice = (first : Array[String], second : Array[String]) => {
+    [
+      @help.Arg::positional("verb", help="What to do.", values=[
+        ("add", "Adds."),
+        ("list", "Lists."),
+      ]),
+      @help.Arg::option("text", help="One.", field=Text, verbs=first),
+      @help.Arg::option(
+        "note",
+        help="Two.",
+        field=Text,
+        key="text",
+        verbs=second,
+      ),
+    ]
+  }
+  let second = ["`--note <note>` of `t make`: a second field `text`"]
+  assert_eq(made_faults(twice(["add"], ["add", "list"])), second)
+  assert_eq(made_faults(twice([], ["add"])), second)
+  assert_eq(made_faults(twice(["add"], [])), second)
+  // One verb's field apart from the other's: the manual is whole.
+  assert_eq(made_faults(twice(["add"], ["list"])), [])
+}
