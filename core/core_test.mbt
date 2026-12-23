@@ -217,3 +217,22 @@ test "a request's JSON names each field as its option does, and reads back" {
   })
   assert_eq(round_trip(limit), limit)
 }
+
+///|
+test "how a lease was had is one word, read back; another word is refused" {
+  let words : Array[(@core.Origin, String)] = [
+    (WasIdle, "idle"),
+    (WasReset, "reset"),
+    (WasOff, "off"),
+    (Created, "new"),
+  ]
+  for pair in words {
+    let (origin, word) = pair
+    assert_eq(ToJson::to_json(origin), Json::string(word))
+    assert_eq(round_trip(origin), origin)
+  }
+  let read : Result[@core.Origin, String] = Ok(@json.from_json("borrowed")) catch {
+    @json.JsonDecodeError((_, why)) => Err(why)
+  }
+  assert_eq(read, Err("`from` is `idle`, `reset`, `off` or `new`"))
+}
