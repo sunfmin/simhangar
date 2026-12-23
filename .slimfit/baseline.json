@@ -36,6 +36,14 @@
       "commits_90d": 9,
       "commits_total": 9,
       "reason": "deepened in simhangar#12: doctor's decisions moved to core::diagnose; what is left is the effect layer behind one function, handle(Request) -> Answer, every decision of lease, release, the queue and the reaper already the pure core's (pool, listing, trim), so its size is the I/O itself"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/file.mbt",
+      "prod_lines": 113,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "deep enough: private to service, whose one interface is handle; locked hides the lock, the read, the compare and the whole write behind one call that every command changes the pool through, read_pool its faults, reap_detached the paths it must make absolute, and settle carries out what the pure core's Pool::settle decides, for lease, release and reap alike; its churn was the reaper's own fixes (its working directory) and the runtime rule, each held in one function"
     }
   ],
   "kept_spans": [
