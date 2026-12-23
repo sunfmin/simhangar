@@ -1,0 +1,16 @@
+{
+  "tree": "4f5b3b67e32412fda76ad9c2c27d02820e72c046+4d56d96730665dd1",
+  "picker": "grok:01a2a242-d6c1-7550-b482-8295d456741d:grok-4.7-build",
+  "author": "claude-code:6830c04d-cbd6-5a5e-a445-2aff43b0d820:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/file.mbt:33:10: replace path.has_prefix(\"/\") with false in reap_detached [m-69756add9e842910]",
+        "why": "The idle test's pool path and leading PATH entry are relative, so they are still joined to the cwd and the reaper in `/` still finds the pool and the xcrun stand-in and shuts the simulator down.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 59
+}

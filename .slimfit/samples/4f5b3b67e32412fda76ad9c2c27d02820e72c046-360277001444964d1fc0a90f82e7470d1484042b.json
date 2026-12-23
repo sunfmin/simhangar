@@ -1,0 +1,34 @@
+{
+  "tip": "4f5b3b67e32412fda76ad9c2c27d02820e72c046",
+  "from": "360277001444964d1fc0a90f82e7470d1484042b",
+  "pool": 9,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/file.mbt:40:55: replace != with == in reap_detached [m-23497efc7d602d4f]",
+        "outcome": "killed",
+        "at": "40:55"
+      },
+      {
+        "name": "service/file.mbt:44:8: replace @env.get_env_var(\"PATH\") is Some(path) with false in reap_detached [m-d804573ba67bffb3]",
+        "outcome": "unviable",
+        "at": "44:8"
+      },
+      {
+        "name": "service/file.mbt:44:8: replace @env.get_env_var(\"PATH\") is Some(path) with true in reap_detached [m-b5a62e2178d46c66]",
+        "outcome": "unviable",
+        "at": "44:8"
+      },
+      {
+        "name": "service/file.mbt:40:10: replace @env.get_env_var(name) is Some(path) && path != \"\" with true in reap_detached [m-063c9a2a278abccb]",
+        "outcome": "unviable",
+        "at": "40:10"
+      },
+      {
+        "name": "service/file.mbt:40:10: replace @env.get_env_var(name) is Some(path) && path != \"\" with false in reap_detached [m-de005e3ccf190d60]",
+        "outcome": "unviable",
+        "at": "40:10"
+      }
+    ]
+  }
+}

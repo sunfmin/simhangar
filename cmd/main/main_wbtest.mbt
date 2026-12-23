@@ -841,7 +841,9 @@ async test "a released simulator is shut down once idle past its time, by a reap
     ])
     let udid = text(leased, "udid")
     // All the release is given is relative to where it runs: the pool's
-    // directory, the search path and the binary itself.
+    // directory, the search path's first entry and the binary itself. Its
+    // other entries, absolute, must stay as they are: the stand-in for
+    // xcrun finds its commands there.
     let repo = @env.current_dir().unwrap_or(".")
     let env = env_in(dir)
     env["XDG_DATA_HOME"] = "data"
