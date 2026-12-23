@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 40, 065838e9af319917: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 45, 39a09de9b0342db5: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # One version of the tool this repository builds. macOS arm64 (tide-cli's
 # ADR 0006): this repo builds it; sunfmin/homebrew-tap's release workflow,
 # run with `archs=arm64`, signs, notarizes and publishes it. Linux and
@@ -48,17 +48,21 @@
 #                             release.yml on it and wait for that run, bounded
 #                             (RELEASE_WAIT_LIMIT seconds from wait's start,
 #                             default 2400); a failing `gh run list` / `gh run
-#                             view` is asked again until then, and a run
-#                             GitHub never gave a runner is dispatched again.
-#                             Prints a red run's annotations. One that fails
-#                             cancels the run it last dispatched, then deletes
-#                             the GitHub release the tag it pushed made and
-#                             takes away that tag; a green one leaves the
-#                             tag, the one push that runs release.yml. On
+#                             view` is asked again until then, and a run with
+#                             a job GitHub never gave a runner, and none that
+#                             ran and failed, is dispatched again.
+#                             Prints a red run's annotations. Fails at once
+#                             when this repo's own release run, which the tag
+#                             it pushed started, ends red: no archive will
+#                             come; prints its URL and failed steps. One that
+#                             fails cancels the run it last dispatched, then
+#                             deletes the GitHub release the tag it pushed
+#                             made and takes away that tag; a green one leaves
+#                             the tag, the one push that runs release.yml. On
 #                             TERM it leaves the tag and the run while that
-#                             run goes on or is green, else takes the tag,
-#                             and its release, away. Publishes nothing from
-#                             this host
+#                             run goes on or is green, else takes the tag, and
+#                             its release, away. Publishes nothing from this
+#                             host
 #   release.sh cut <vX.Y.Z>   prepare, then wait, the limit counted from the
 #                             cut's start: a release by hand, or a
 #                             factorium.toml from before the two
@@ -289,8 +293,10 @@ publish() {
 # the cut is green. dispatched: the last dispatch, `asked` of GitHub or
 # answered `yes`, empty before the first. ended: how the run last dispatched
 # ended, green or red, empty while it goes on. lost: what a cut that fails
-# adds to its reason once a run got no runner.
-tmp='' pushed='' dispatched='' ended='' run='' before='' lost=''
+# adds to its reason once a run had a job never given a runner. own_before:
+# this repo's own release run on the tag newest before the push, as own_run
+# answers it.
+tmp='' own_before='' pushed='' dispatched='' ended='' run='' before='' lost=''
 
 # finish: what the cut leaves when it ends. A run it asked for that has not
 # completed is cancelled first, looked for once more when it was not seen
@@ -353,6 +359,7 @@ push_tag() {
     # An annotated tag's peeled line (^{}) comes after it: the last line is the commit.
     there=$(git ls-remote origin "refs/tags/$1" "refs/tags/$1^{}" | tail -n1 | cut -f1)
     if [ -z "$there" ]; then
+        own_before=$(own_run)
         pushed=yes
         git push --quiet origin "$head:refs/tags/$1" || {
             pushed=
@@ -377,6 +384,33 @@ latest_run() {
 new_run() {
     newest=$(latest_run "$tag") || return
     [ "$newest" = "$before" ] || echo "$newest"
+}
+
+# own_run: this repo's newest release.yml run that a push of $tag started, as
+# `<id> <url> <status> <conclusion>`, or nothing.
+own_run() {
+    gh run list -R "$SLUG" --event push --branch "$tag" \
+        --json databaseId,displayTitle,status,conclusion,url \
+        --jq "[.[] | select(.displayTitle == \"release $tag\")] | max_by(.databaseId) // empty
+            | \"\(.databaseId) \(.url) \(.status) \(.conclusion)\""
+}
+
+# own_red: the run this cut's push started here ended, and not green, so the
+# archives the tap waits for will not come; says which run, and its failed
+# steps. A failing `gh run list` is no answer: it is asked again.
+own_red() {
+    [ -n "$pushed" ] && own=$(own_run) && [ "${own%% *}" != "${own_before%% *}" ] || return 1
+    case $own in
+    *" completed success") return 1 ;;
+    *" completed "*) ;;
+    *) return 1 ;;
+    esac
+    url=${own#* }
+    echo "release: $NAME $tag's own release run ${url%% *} ended '${own##* }': no archive will come" >&2
+    gh run view "${own%% *}" -R "$SLUG" --json jobs --jq '.jobs[]
+        | select(.conclusion != "success" and .conclusion != "skipped")
+        | "release: \(.name) ended \(.conclusion): " +
+            ([.steps[] | select(.conclusion == "failure") | .name] | join(", "))' >&2 || true
 }
 
 # in_time: the cut's limit is not up.
@@ -404,14 +438,16 @@ dispatch() {
     echo "release: waiting for https://github.com/$TAP/actions/runs/$run"
 }
 
-# run_jobs: $run's jobs, a line each: its id, its runner's id (0: GitHub gave
-# it none) and how many steps it ran. Nothing when 5 tries cannot read them.
+# run_jobs: $run's jobs, a line each: its id and how it went: `skipped`,
+# `unstarted` (GitHub gave it no runner, and it ran no step), else the
+# conclusion of a job that ran. Nothing when 5 tries cannot read them.
 run_jobs() {
     for _ in 1 2 3 4 5; do
         # Printed only once read: a failing `gh api` puts the error's body on
         # stdout.
         read_jobs=$(gh api "repos/$TAP/actions/runs/$run/jobs" \
-            --jq '.jobs[] | "\(.id) \(.runner_id // 0) \(.steps | length)"') && {
+            --jq '.jobs[] | "\(.id) \(if .conclusion != "skipped" and (.runner_id // 0) == 0 and (.steps | length) == 0
+                then "unstarted" else .conclusion end)"') && {
             echo "$read_jobs"
             return
         }
@@ -428,9 +464,11 @@ annotations() {
     done
 }
 
-# never_started <jobs>: there are jobs, and none had a runner or ran a step.
-never_started() {
-    [ -n "$1" ] && ! echo "$1" | grep -qv ' 0 0$'
+# lacked_runner <jobs>: a job was never given a runner, and none that ran
+# failed: one that ran is green, or was cancelled with its run's others.
+lacked_runner() {
+    echo "$1" | grep -q ' unstarted$' &&
+        ! echo "$1" | grep -Eqv ' (unstarted|skipped|success|cancelled)$'
 }
 
 # Every command but publish builds, or (moon) names the toolchain: it is
@@ -451,7 +489,7 @@ prepare() {
 }
 
 # wait: the tag pushed, the tap's release.yml run on it and waited for, run
-# again while GitHub gives it no runner. Builds nothing.
+# again while GitHub gives a job of it no runner. Builds nothing.
 wait_for_tap() {
     [ "$(cat "$MARK" 2>/dev/null)" = "$tag $(git rev-parse HEAD)" ] || {
         echo "release: $NAME $tag is not prepared at this commit: packaging/release.sh prepare $tag" >&2
@@ -463,6 +501,11 @@ wait_for_tap() {
     while :; do
         state=$(gh run view "$run" -R "$TAP" --json status,conclusion --jq '.status + " " + .conclusion') ||
             state="unknown (gh run view failed)"
+        # Not beside a green run of the tap: that version is published.
+        if [ "$state" != "completed success" ] && own_red; then
+            case "$state" in completed*) ended=red ;; esac
+            exit 1
+        fi
         case "$state" in
         "completed success")
             ended=green
@@ -472,12 +515,12 @@ wait_for_tap() {
             ended=red
             jobs=$(run_jobs)
             annotations "$jobs" >&2
-            # One GitHub never started ends in failure; one cancelled in the queue
+            # One that lacked a runner ends in failure; one cancelled in the queue
             # was stopped by someone, and is not run again.
-            if [ "$state" = "completed failure" ] && never_started "$jobs"; then
+            if [ "$state" = "completed failure" ] && lacked_runner "$jobs"; then
                 lost="${lost:-; GitHub gave no runner to run} $run"
                 if in_time; then
-                    echo "release: run $run of $NAME $tag was never given a runner: running it again" >&2
+                    echo "release: run $run of $NAME $tag had a job never given a runner: running it again" >&2
                     before=$run
                     dispatch
                     continue
@@ -554,7 +597,7 @@ check_tag "$2"
 tag=$2
 # The limit's start: wait's own, or the whole cut's.
 started=$(date +%s)
-# Room for two runs GitHub gives no runner (it gives up after about 900s) and
+# Room for two runs that lacked a runner (GitHub gives up after about 900s) and
 # a green one (about 200s), and in `cut` the build.
 limit=${RELEASE_WAIT_LIMIT:-2400}
 tmp=$(mktemp -d)
