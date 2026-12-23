@@ -14,7 +14,8 @@
 # $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers.
 set -u
 state=${FAKE_XCRUN_STATE:-${TMPDIR:-/tmp}/fake-xcrun}
-mkdir -p "$state/devices"
+# Without the commands it runs (a PATH that lost them), it fails, not half answers.
+mkdir -p "$state/devices" || exit 1
 printf '%s\n' "$*" >>"$state/calls"
 [ "${1:-}" = simctl ] || { echo "xcrun: only simctl here" >&2; exit 64; }
 shift
