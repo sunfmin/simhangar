@@ -55,7 +55,10 @@ int32_t simhangar_alive(int32_t pid) {
 }
 
 // Starts `<this binary> reap --after <seconds>` in a session of its own,
-// its stdio /dev/null: 0 once started, -1 when it could not be.
+// its stdio /dev/null and its working directory `/`, so it holds no
+// directory of its caller's while it waits: 0 once started, -1 when it
+// could not be. What it reads of the environment must name no path relative
+// to the caller's directory (`reap_detached` in file.mbt sees to it).
 int32_t simhangar_reap_detached(int32_t seconds) {
   char path[4096];
 #ifdef __APPLE__
@@ -83,6 +86,7 @@ int32_t simhangar_reap_detached(int32_t seconds) {
     dup2(null, 2);
     if (null > 2) close(null);
   }
+  if (chdir("/") != 0) _exit(127);
   char *argv[] = {path, "reap", "--after", after, NULL};
   execv(path, argv);
   _exit(127);

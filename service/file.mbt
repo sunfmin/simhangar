@@ -19,7 +19,35 @@ extern "c" fn parent() -> Int32 = "simhangar_parent"
 extern "c" fn alive_c(pid : Int32) -> Int32 = "simhangar_alive"
 
 ///|
-extern "c" fn reap_detached(seconds : Int32) -> Int32 = "simhangar_reap_detached"
+extern "c" fn reap_detached_c(seconds : Int32) -> Int32 = "simhangar_reap_detached"
+
+///|
+/// Starts `simhangar reap --after <seconds>` detached, standing in `/`: 0
+/// once started. The paths it reads of the environment (the pool's
+/// directory, Xcode's, the search path) are made absolute first, in this
+/// process's environment, which it inherits: relative, they would name
+/// another pool from `/`.
+fn reap_detached(seconds : Int32) -> Int32 {
+  if @env.current_dir() is Some(here) {
+    let absolute = (path : String) => {
+      if path.has_prefix("/") {
+        path
+      } else {
+        "\{here}/\{path}"
+      }
+    }
+    for name in ["XDG_DATA_HOME", "HOME", "DEVELOPER_DIR"] {
+      if @env.get_env_var(name) is Some(path) && path != "" {
+        @env.set_env_var(name, absolute(path))
+      }
+    }
+    if @env.get_env_var("PATH") is Some(path) {
+      let entries = path.split(":").map(entry => absolute(entry.to_owned()))
+      @env.set_env_var("PATH", entries.collect().join(":"))
+    }
+  }
+  reap_detached_c(seconds)
+}
 
 ///|
 /// Whether the process `pid` runs.

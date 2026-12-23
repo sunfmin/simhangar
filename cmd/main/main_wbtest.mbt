@@ -809,7 +809,27 @@ async test "a pool with no file is reaped empty and left without one, and a brok
 }
 
 ///|
-async test "a released simulator is shut down once idle past its time" {
+/// The working directory of the reaper a `simhangar` in `dir` started, as
+/// `lsof` names it: empty when none runs.
+async fn reaper_stands_in(dir : String) -> String {
+  let script =
+    #|for i in 1 2 3 4 5 6 7 8 9 10; do
+    #|  pid=$(pgrep -f "^$1/.*simhangar reap --after") && break
+    #|  sleep 0.1
+    #|done
+    #|[ -n "$pid" ] && /usr/sbin/lsof -a -d cwd -p "$pid" -Fn | sed -n 's/^n//p'
+  let ran = @process.run(
+    "/bin/sh",
+    ["-c", script, "sh", dir],
+    stdin=Empty,
+    stdout=Collect,
+    accepted_exit_code=_ => true,
+  )
+  ran.stdout_text().trim().to_owned()
+}
+
+///|
+async test "a released simulator is shut down once idle past its time, by a reaper that stands in `/`" {
   let exe = binary()
   @scratch.with_dir("idle", async fn(dir) {
     let holder = holder()
@@ -820,10 +840,28 @@ async test "a released simulator is shut down once idle past its time" {
       holder.to_string(),
     ])
     let udid = text(leased, "udid")
-    answer_in(exe, dir, ["release", udid, "--idle", "1"]) |> ignore
+    // All the release is given is relative to where it runs: the pool's
+    // directory, the search path and the binary itself.
+    let repo = @env.current_dir().unwrap_or(".")
+    let env = env_in(dir)
+    env["XDG_DATA_HOME"] = "data"
+    env["PATH"] = "bin:/usr/bin:/bin"
+    let script =
+      #|cd "$1" && mkdir bin && ln -s "$2" bin/xcrun && ln -s "$3" simhangar &&
+      #|exec ./simhangar release "$4" --idle 3
+    @process.run(
+      "/bin/sh",
+      ["-c", script, "sh", dir, "\{repo}/tests/standins/xcrun", exe, udid],
+      extra_env=env,
+      inherit_env=false,
+      stdin=Empty,
+      stdout=Discard,
+    )
+    |> ignore
+    assert_eq(reaper_stands_in(dir), "/")
     let state = "\{dir}/xcrun/devices/\{udid}/state"
     assert_eq(@fs.read_text(state), "Booted")
-    // The reaper `release` started shuts it down after 2 s, then writes the
+    // The reaper `release` started shuts it down after 4 s, then writes the
     // pool: wait for the pool to say so, the state settled, not the moment
     // between the two.
     let off = () => {
