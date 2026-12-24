@@ -1,0 +1,28 @@
+{
+  "tree": "05bb40148d2c45c0ce45f0e2fa7d48ceb03f71f8+b4207b16e179fdc7",
+  "picker": "grok:01a2a862-877f-75e1-8f28-c675eb798dea:grok-4.7-build",
+  "author": "claude-code:dfe9db3a-3e08-5268-9353-7b7b570acb09:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/simctl.mbt:317:19: replace && with || in restart_springboard [m-9605798110f128b5]",
+        "why": "The stand-in's first poll returns 0, which already differs from the pid taken before kickstart, so || returns on that read, and kickstart plus that one poll already leaves prompt, starting, and privacy as the release test requires.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/simctl.mbt:317:12: replace != with == in restart_springboard [m-6caa0f7478ad1841]",
+        "why": "This returns while the polled pid is still the stand-in's starting sentinel 0, and that same poll clears starting, with prompt and privacy already fixed by kickstart, uninstall, and the named privacy reset.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/simctl.mbt:317:8: replace now != \"0\" && now != before with true in restart_springboard [m-44cef33a697cc0d8]",
+        "why": "Forcing the readiness check true still runs started() once before returning, so the starting file is gone and the prompt test's other checks follow from kickstart and the app uninstall or per-app privacy reset.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 37
+}

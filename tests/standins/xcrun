@@ -182,10 +182,12 @@ spawn)
     if [ "$*" = "spawn $2 notifyutil -g com.apple.springboard.finishedstartup" ]; then
         # Like the real one, 0 while a restarted SpringBoard starts, whose
         # pid is the state once it has: here, from the second time asked.
-        if [ -f "$dir/starting" ]; then
-            rm "$dir/starting"
+        # `starting` goes only with that answer, so a test sees who left early.
+        if [ -f "$dir/starting" ] && [ ! -s "$dir/starting" ]; then
+            echo asked >"$dir/starting"
             echo "$5 0"
         else
+            rm -f "$dir/starting"
             echo "$5 $(cat "$dir/springboard")"
         fi
         exit 0

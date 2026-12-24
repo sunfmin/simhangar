@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 3968,
-      "test_lines": 1992,
-      "tests": 84,
+      "prod_lines": 4004,
+      "test_lines": 2159,
+      "tests": 89,
       "failures": 0,
       "test_seconds": 0.971,
-      "covered_lines": 969,
+      "covered_lines": 988,
       "uncovered_lines": 160
     }
   },
@@ -49,27 +49,11 @@
   "kept_spans": [
     {
       "suite": "moonbit",
-      "file": "service/simctl.mbt",
-      "start": 20,
-      "end": 340,
-      "hash": "6ceca523bdc67e15",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins/xcrun: every function here spawns xcrun simctl or launchctl and reads its answer, so a fast in-process test could only run it, not assert what it decides"
-    },
-    {
-      "suite": "moonbit",
       "file": "cmd/main/main.mbt",
       "start": 259,
       "end": 337,
       "hash": "e4c0d213104a4ed2",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (--version, --help, an unknown command refused with exit 2, every command's request and answer): the binary's main, finish and exit, which coverage does not record in the process that spawns it"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/service.mbt",
-      "start": 13,
-      "end": 483,
-      "hash": "3d47d06f0cb73ee1",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt (lease, release, reap, limit, doctor tests against the xcrun and factorium stand-ins): the service is the effect layer, every line spawns xcrun or touches the pool file, so a fast in-process test could only run it, not assert what it decides; doctor's decisions are core's diagnose, tested fast"
     },
     {
       "suite": "moonbit",
@@ -104,8 +88,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 458,
-      "test_seconds": 9.75
+      "uncovered_lines": 451,
+      "test_seconds": 9.057
     }
   }
 }
