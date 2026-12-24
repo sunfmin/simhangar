@@ -8,6 +8,8 @@ A lease takes, in order: an idle simulator of its kind, already reset; one whose
 
 A release uninstalls the apps installed during the lease (but each `--keep-app`), and resets what agent-xcode's reset does: privacy, keychain, pasteboard, appearance, text size, location, status bar.
 
+It first restarts SpringBoard, which draws every system prompt, so a prompt left standing never reaches the next lease (a restart of `tccd` ends only the privacy ones), and waits until it has started. A prompt ended so is recorded as a refusal of its app, which `simctl privacy reset all` clears only for an app it names: an uninstall clears it, and each kept app is reset by name. `scripts/prompt.sh` checks it on a real simulator.
+
 After a lease that had the photo library's services on, which alone write it, the library is copied again from its runtime's `SampleContent/Media`, as `simctl create` copies it, so photos a lease added never reach the next; a release that turned them off copies nothing, as nothing could change it.
 
 A simulator idle for ten minutes is shut down by a reaper the release starts, and kept: one is deleted only when `simctl` lists it unavailable (its runtime gone, or replaced by an Xcode that no longer runs it), or when it failed its boot or its reset. One of an older runtime installed beside a newer one stays, for a lease that names it.

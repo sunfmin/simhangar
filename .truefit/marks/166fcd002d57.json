@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A release within 10 s of the last, by either, takes about 5 s longer: launchd starts `testmanagerd` at most once in 10 s.",
+  "source": "docs/adr/0003-what-a-lease-costs.md:34"
+}

@@ -1,5 +1,5 @@
 {
-  "by": "truefit 0.1.55",
+  "by": "truefit 0.1.57",
   "cases": {
     "addmedia-unknown": "agree",
     "boot-fails": "agree",
@@ -9,14 +9,15 @@
     "getenv-unknown": "agree",
     "kickstart-unknown": "agree",
     "listapps-unknown": "agree",
+    "notifyutil-unknown": "agree",
     "runtimes": "agree"
   },
-  "date": "2026-12-18",
-  "digest": "c71e6d3d3db3995b591cd4b5aea2db46c6121639c680304d6ac584ad2ae541e1",
+  "date": "2026-12-24",
+  "digest": "d5200c2ccab8a9884ba10ea84964bad70c5b7e608a9a77d4e7cf4ba989c4de46",
   "inputs": {
     "tests/standins/shape": "cd9cc16e7da600dd34126c8ed950d7dc883bd3a399308aa6dc3e35b4ff134d10",
-    "tests/standins/xcrun": "a81d00132ad1ebc5f45967fd10d8a1a2df91b9c25559ad4cdb1efcfcddbf9677",
-    "truefit.toml [[standin]]": "e318f93d37bfa4efb35a5dd88673cb5f2c8ba252a749c0cb4ef3a53ea695782d"
+    "tests/standins/xcrun": "ab28fdead84f59d2ab691b3cadff31af5b269042b9ce1545adef140bbbfdb4f0",
+    "truefit.toml [[standin]]": "5997ed23cf8f0d79d77fb3a752049fb245781707c8405e66b279a234456c9199"
   },
   "target": null,
   "version": "usage: simctl [--set <path>] [--profiles <path>] <subcommand> ..."

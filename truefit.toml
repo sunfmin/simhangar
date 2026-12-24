@@ -79,6 +79,11 @@ name = "listapps-unknown"
 args = ["simctl", "listapps", "00000000-0000-0000-0000-00000000dead"]
 env = { FAKE_XCRUN_STATE = "state" }
 
+[[standin.case]]
+name = "notifyutil-unknown"
+args = ["simctl", "spawn", "00000000-0000-0000-0000-00000000dead", "notifyutil", "-g", "com.apple.springboard.finishedstartup"]
+env = { FAKE_XCRUN_STATE = "state" }
+
 
 # `factorium settings --resource`, as simhangar's doctor reads it. Each case
 # runs through tests/standins/factorium-shape, which keeps of an answer only
@@ -155,6 +160,26 @@ check = [
   "test a release brings back a fresh photo library after a lease that had photos on",
 ]
 why = "the reset runs inside a release, while the releasing command holds the simulator and no lease can take it"
+why_forever = true
+
+[[promise]]
+name = "no-prompt-left"
+source = "docs/adr/0002-the-pool-and-its-file.md"
+says = "so a prompt left standing never reaches the next lease"
+check = [
+  "test a system prompt left standing is gone at the next lease, its holder released or dead",
+]
+why = "the reset runs inside a release or a lease, while that command holds the simulator and no other lease can take it"
+why_forever = true
+
+[[promise]]
+name = "no-refusal-left"
+source = "docs/adr/0002-the-pool-and-its-file.md"
+says = "an uninstall clears it, and each kept app is reset by name"
+check = [
+  "test a system prompt left standing is gone at the next lease, its holder released or dead",
+]
+why = "the reset runs inside a release or a lease, while that command holds the simulator and no other lease can take it"
 why_forever = true
 
 [[promise]]

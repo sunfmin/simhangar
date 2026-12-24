@@ -626,6 +626,58 @@ async test "a release uninstalls the lease's apps but those kept, and resets the
 }
 
 ///|
+async test "a system prompt left standing is gone at the next lease, its holder released or dead" {
+  let exe = binary()
+  @scratch.with_dir("prompt", async fn(dir) {
+    let first = holder()
+    let lease = async fn(holder : Int32) -> (String, String) {
+      let (_, leased, _) = answer_in(exe, dir, [
+        "lease",
+        "--holder",
+        holder.to_string(),
+      ])
+      (text(leased, "udid"), text(leased, "from"))
+    }
+    let (udid, _) = lease(first)
+    let device = "\{dir}/xcrun/devices/\{udid}"
+    // Gone, with the refusal its end records, and SpringBoard has started
+    // again.
+    let clear = async fn() {
+      assert_false(@fs.exists("\{device}/prompt"))
+      assert_false(@fs.exists("\{device}/starting"))
+      assert_eq(@fs.readdir("\{device}/privacy"), [])
+    }
+    let ask = async fn() {
+      xcrun_in(dir, ["simctl", "install", udid, "com.example.asker"])
+      xcrun_in(dir, ["simctl", "launch", udid, "com.example.asker"])
+      assert_true(@fs.exists("\{device}/prompt"))
+    }
+    for keep in [[], ["--keep-app", "com.example.asker"]] {
+      ask()
+      assert_eq(
+        answer_in(exe, dir, ["release", udid, "--idle", "600"] + keep).0,
+        0,
+      )
+      clear()
+      assert_eq(lease(first), (udid, "idle"))
+    }
+    ask()
+    kill(first)
+    let second = holder()
+    defer @async.protect_from_cancel(() => kill(second))
+    assert_eq(lease(second), (udid, "reset"))
+    clear()
+    // One whose SpringBoard does not restart is not leased again.
+    let (code, refused, _) = answer_in(exe, dir, ["release", udid], extra={
+      "FAKE_XCRUN_FAULT": "springboard",
+    })
+    assert_eq(code, 5)
+    assert_true(text(refused, "error").contains("com.apple.SpringBoard"))
+    assert_eq(@fs.readdir("\{dir}/xcrun/devices"), [])
+  })
+}
+
+///|
 async test "at a limit of one a second lease waits, and has the simulator once its holder is killed" {
   let exe = binary()
   @scratch.with_dir("queue", async fn(dir) {
