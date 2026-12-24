@@ -14,7 +14,7 @@ fn found(
   simctl : Result[(Array[@core.Runtime], Array[@core.Listed]), String],
   declared : @core.Declared,
 ) -> Array[String] {
-  @core.diagnose(pool, simctl, declared)
+  @core.diagnose(pool, simctl, None, declared)
   .iter()
   .map(finding => finding.finding)
   .collect()
@@ -42,7 +42,7 @@ test "a newest runtime before 18.5, or none, is found with how to install one" {
     "the newest iOS runtime, `com.apple.CoreSimulator.SimRuntime.iOS-18-4`, keeps no service off past a reboot (18.5 is the first that does)",
   ])
   assert_eq(found(Ok(empty), Ok((runtimes_of(["18"]), [])), Absent).length(), 1)
-  let none = @core.diagnose(Ok(empty), Ok(([], [])), Absent)
+  let none = @core.diagnose(Ok(empty), Ok(([], [])), None, Absent)
   assert_eq(none.length(), 1)
   assert_eq(none[0].finding, "no iOS simulator runtime is installed")
   assert_eq(none[0].fix, "install one: `xcodebuild -downloadPlatform iOS`")
@@ -63,6 +63,7 @@ test "a stray simulator and one the pool holds that simctl lost are each found b
   let findings = @core.diagnose(
     Ok(pool.pool),
     Ok((runtimes_of(["27-2"]), [stray, { ..stray, udid: "O", name: "mine", }])),
+    None,
     Absent,
   )
   assert_eq(findings.iter().map(finding => finding.finding).collect(), [
@@ -80,6 +81,7 @@ test "an unreadable pool and a failing simctl are found with their fixes, the li
   let findings = @core.diagnose(
     Err("pool.json: broken"),
     Err("xcrun simctl: no Xcode"),
+    None,
     Slots(None),
   )
   assert_eq(findings.iter().map(finding => finding.finding).collect(), [
@@ -99,7 +101,7 @@ test "an unreadable pool and a failing simctl are found with their fixes, the li
 test "factorium's slots that differ from the limit, or an answer that did not read, are found" {
   let three = pool(3).pool
   let simctl = Ok((runtimes_of(["27-2"]), []))
-  let differ = @core.diagnose(Ok(three), simctl, Slots(Some(1)))
+  let differ = @core.diagnose(Ok(three), simctl, None, Slots(Some(1)))
   assert_eq(differ.iter().map(finding => finding.finding).collect(), [
     "factorium's resource `simhangar` has 1 slots, and the pool's limit is 3",
   ])

@@ -66,7 +66,7 @@ fn Held::release(
   now : Int64,
   idle_for : Int32,
 ) -> Bool {
-  self.kept(self.pool.release(udid, command, now, idle_for))
+  self.kept(self.pool.release(udid, command, now, idle_for, dirty=false))
 }
 
 ///|

@@ -1,0 +1,10 @@
+{
+  "tree": "cb094460102fdb38e14fd5d4032af6ad47e7e2c4+d1fba762150c532c",
+  "lines": 60,
+  "serves": "simhangar#23",
+  "considered": "the pool's dirty flag and Pool::release, reused to keep and reset again a simulator whose pasteboard is left, in place of a new state; simulator_failed's refusal, not reused as it says the simulator was deleted",
+  "reviewer": "agy:72549d78-fc26-40d3-b677-ed60029eff17:gemini-4-neon-high",
+  "author": "claude-code:8ba63890-11a1-543c-894a-91748c4f7aec:opus",
+  "cut": "service/simctl.mbt: inline single-caller empty_pasteboard into reset, and delete priv suberror PasteboardDown (and its raise in reset) by returning (off, left) from reset and propagating left through clean; service/service.mbt: in ready read left from clean's return value instead of catching PasteboardDown, and in release drop the to_pool closure and PasteboardDown catch arm by passing dirty=down is Some(_) in the single Ok release path before refusing PasteboardDown.",
+  "answer": "made every cut named: the change went from 73 to 60 source lines; what is left is the new refusal, the lease's pasteboard_left, doctor's finding and the one probe"
+}

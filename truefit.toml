@@ -30,7 +30,7 @@ run = ["tests/standins/shape", "tests/standins/xcrun"]
 real = ["tests/standins/shape", "xcrun"]
 needs = "Xcode, with an iOS simulator runtime"
 version = ["xcrun", "simctl", "help"]
-faults = ["boot"]
+faults = ["boot", "pasteboard"]
 fault_env = "FAKE_XCRUN_FAULT"
 
 [[standin.case]]
@@ -84,6 +84,38 @@ name = "notifyutil-unknown"
 args = ["simctl", "spawn", "00000000-0000-0000-0000-00000000dead", "notifyutil", "-g", "com.apple.springboard.finishedstartup"]
 env = { FAKE_XCRUN_STATE = "state" }
 
+[[standin.case]]
+name = "pbcopy-unknown"
+args = ["simctl", "pbcopy", "00000000-0000-0000-0000-00000000dead"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+[[standin.case]]
+name = "pbcopy-fails"
+fault = "pasteboard"
+args = ["simctl", "pbcopy", "00000000-0000-0000-0000-00000000dead"]
+env = { FAKE_XCRUN_STATE = "state" }
+
+# `pbpaste`, as simhangar asks it whether this Mac's pasteboard answers. Each
+# case runs through tests/standins/pbpaste-shape, which keeps its exit alone.
+# A case changes nothing: it reads.
+[[standin]]
+name = "pbpaste"
+run = ["tests/standins/pbpaste-shape", "tests/standins/pbpaste"]
+real = ["tests/standins/pbpaste-shape", "pbpaste"]
+needs = "a user logged in at the Mac's screen, whose pasteboard answers"
+ready = ["sh", "-c", "pbpaste >/dev/null"]
+version = ["sw_vers", "-productVersion"]
+faults = ["down"]
+fault_env = "FAKE_PBPASTE_FAULT"
+
+[[standin.case]]
+name = "answers"
+args = []
+
+[[standin.case]]
+name = "no-pasteboard"
+fault = "down"
+args = ["unreachable"]
 
 # `factorium settings --resource`, as simhangar's doctor reads it. Each case
 # runs through tests/standins/factorium-shape, which keeps of an answer only
@@ -150,6 +182,27 @@ check = [
   "test a failed simulator is discarded by the command that holds it",
 ]
 why = "each step that deletes decides under the pool's lock, and deletes only a simulator no lease holds"
+why_forever = true
+
+[[promise]]
+name = "pasteboard-of-the-mac"
+source = "docs/adr/0004-when-the-macs-pasteboard-is-down.md"
+says = "It does not answer: no simulator is deleted for it"
+check = [
+  "test while this Mac's pasteboard does not answer, no simulator is deleted for it, and a lease says what it left",
+  "test a simulator whose own pasteboard fails is deleted, this Mac's answering",
+]
+why = "the reset runs inside a release or a lease, while that command holds the simulator and no other lease can take it"
+why_forever = true
+
+[[promise]]
+name = "pasteboard-left-said"
+source = "docs/adr/0004-when-the-macs-pasteboard-is-down.md"
+says = "A lease meanwhile resets that simulator again and hands it over, saying its pasteboard still holds what the last holder left"
+check = [
+  "test while this Mac's pasteboard does not answer, no simulator is deleted for it, and a lease says what it left",
+]
+why = "the reset runs inside the lease, while that command holds the simulator and no other lease can take it"
 why_forever = true
 
 [[promise]]
