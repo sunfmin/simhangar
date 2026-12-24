@@ -42,6 +42,9 @@ for pair in CFBundleIdentifier=com.example.asker CFBundleName=Asker CFBundleExec
     NSContactsUsageDescription=Asked; do
     plutil -insert "${pair%%=*}" -string "${pair#*=}" "$app/Info.plist"
 done
+# Filling an iPad's screen too.
+plutil -insert UIDeviceFamily -json '[1, 2]' "$app/Info.plist"
+plutil -insert UILaunchScreen -json '{}' "$app/Info.plist"
 codesign -s - "$app" 2>/dev/null
 
 field() { sed -n "s/.*\"$1\":\([^,}]*\).*/\1/p" | tr -d '"'; }
