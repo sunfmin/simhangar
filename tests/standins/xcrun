@@ -12,10 +12,12 @@
 # assetsd running, `prompt`, the app whose system prompt stands (a `launch`
 # puts one up, as an app that asks for the contacts does), `privacy/` (a file
 # for each app a grant or a refusal is recorded of), and `springboard`,
-# the pid of the SpringBoard running, 0 until it has started. Each call is appended to `calls`. Like
+# the pid of the SpringBoard running, 0 until it has started, and
+# `data/var/db/diagnostics`, the store of its log, which a logd that starts
+# makes where there is none and keeps where there is one. Each call is appended to `calls`. Like
 # launchd_sim, a boot reads the disable store under $SIMHANGAR_STORE_ROOT.
 # $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers;
-# =springboard, a restart of SpringBoard.
+# =springboard, a restart of SpringBoard; =logd, one of logd.
 set -u
 state=${FAKE_XCRUN_STATE:-${TMPDIR:-/tmp}/fake-xcrun}
 # Without the commands it runs (a PATH that lost them), it fails, not half answers.
@@ -87,6 +89,7 @@ boot)
     fi
     printf 'Booted' >"$dir/state"
     echo 100 >"$dir/springboard"
+    mkdir -p "$dir/data/var/db/diagnostics" && : >"$dir/data/var/db/diagnostics/version.plist"
     store="${SIMHANGAR_STORE_ROOT:-/private/var/tmp}/com.apple.CoreSimulator.SimDevice.$2/disabled.plist"
     if [ -f "$store" ]; then
         for label in $(awk -F"[<>]" "/<key>/ { key = \$3; next } /<true\\/>/ && key != \"\" { print key } { key = \"\" }" "$store"); do
@@ -214,6 +217,10 @@ spawn)
             rm -f "$dir/prompt"
             echo $(( $(cat "$dir/springboard") + 1 )) >"$dir/springboard"
             : >"$dir/starting"
+        fi
+        if [ "$last" = system/com.apple.logd ]; then
+            [ "$fault" = logd ] && { echo "Could not kickstart service" >&2; exit 113; }
+            mkdir -p "$dir/data/var/db/diagnostics" && : >"$dir/data/var/db/diagnostics/version.plist"
         fi
         label=${last#system/}
         if [ "$label" = "$last" ] || [ -f "$dir/disabled/$label" ]; then :; else : >"$dir/running/$label" || exit 1; fi

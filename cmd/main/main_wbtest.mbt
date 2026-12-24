@@ -386,7 +386,7 @@ async test "a release brings back a fresh photo library after a lease that had p
     assert_eq(text(again, "udid"), udid)
     assert_eq(photos_in(dir, udid), fresh)
     // A lease with no photos' services on leaves the library as it is, and
-    // its release does not copy it.
+    // its release does not copy it, which alone asks where the runtime is.
     let before = @fs.read_text("\{dir}/xcrun/calls")
     answer_in(exe, dir, ["release", udid, "--idle", "600"]) |> ignore
     let calls = @fs.read_text("\{dir}/xcrun/calls")
@@ -394,7 +394,7 @@ async test "a release brings back a fresh photo library after a lease that had p
       calls
       .split("\n")
       .drop(before.split("\n").count() - 1)
-      .any(call => call.has_prefix("simctl getenv")),
+      .any(call => call.has_suffix("SIMULATOR_ROOT")),
       msg=calls,
     )
   })
@@ -673,6 +673,51 @@ async test "a system prompt left standing is gone at the next lease, its holder 
     })
     assert_eq(code, 5)
     assert_true(text(refused, "error").contains("com.apple.SpringBoard"))
+    assert_eq(@fs.readdir("\{dir}/xcrun/devices"), [])
+  })
+}
+
+///|
+async test "the log of a lease is gone at the next, its holder released or dead" {
+  let exe = binary()
+  @scratch.with_dir("log", async fn(dir) {
+    let first = holder()
+    let lease = async fn(holder : Int32) -> (String, String) {
+      let (_, leased, _) = answer_in(exe, dir, [
+        "lease",
+        "--holder",
+        holder.to_string(),
+      ])
+      (text(leased, "udid"), text(leased, "from"))
+    }
+    let (udid, _) = lease(first)
+    let db = "\{dir}/xcrun/devices/\{udid}/data/var/db"
+    let typed = async fn() {
+      @fs.write_text("\{db}/diagnostics/1.tracev3", "Typing 'a secret'")
+    }
+    // A store just made, and nothing of the one before beside it.
+    let empty = async fn() {
+      assert_eq(@fs.readdir(db), ["diagnostics"])
+      assert_eq(@fs.readdir("\{db}/diagnostics"), ["version.plist"])
+    }
+    typed()
+    // What a reset killed halfway left.
+    @fs.mkdir("\{db}/diagnostics.old")
+    assert_eq(answer_in(exe, dir, ["release", udid, "--idle", "600"]).0, 0)
+    empty()
+    assert_eq(lease(first), (udid, "idle"))
+    typed()
+    kill(first)
+    let second = holder()
+    defer @async.protect_from_cancel(() => kill(second))
+    assert_eq(lease(second), (udid, "reset"))
+    empty()
+    // One whose logd does not restart is not leased again.
+    let (code, refused, _) = answer_in(exe, dir, ["release", udid], extra={
+      "FAKE_XCRUN_FAULT": "logd",
+    })
+    assert_eq(code, 5)
+    assert_true(text(refused, "error").contains("com.apple.logd"))
     assert_eq(@fs.readdir("\{dir}/xcrun/devices"), [])
   })
 }

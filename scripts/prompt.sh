@@ -14,20 +14,7 @@ bin=${1:-simhangar}
 device=${2:-iPhone}
 runtime=${3:-}
 here=$(cd "$(dirname "$0")" && pwd)
-pool=$(mktemp -d "${TMPDIR:-/tmp}/simhangar-prompt.XXXXXX")
-udid=""
-holder=""
-cleanup() {
-    [ -z "$holder" ] || kill "$holder" 2>/dev/null || true
-    if [ -n "$udid" ]; then
-        xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
-        xcrun simctl delete "$udid" >/dev/null 2>&1 || true
-    fi
-    rm -rf "$pool"
-}
-trap cleanup EXIT
-trap 'exit 143' INT TERM
-export XDG_DATA_HOME="$pool"
+. "$here/leased.sh"
 
 xcrun swiftc -parse-as-library "$here/prompt.swift" -o "$pool/look" &
 compiling=$!
@@ -47,17 +34,8 @@ plutil -insert UIDeviceFamily -json '[1, 2]' "$app/Info.plist"
 plutil -insert UILaunchScreen -json '{}' "$app/Info.plist"
 codesign -s - "$app" 2>/dev/null
 
-field() { sed -n "s/.*\"$1\":\([^,}]*\).*/\1/p" | tr -d '"'; }
 # The simulator's screen, kept as $pool/$1.png.
 screen() { xcrun simctl io "$udid" screenshot "$pool/$1.png" >/dev/null 2>&1; }
-lease() {
-    sleep 600 &
-    holder=$!
-    leased=$("$bin" lease --device "$device" ${runtime:+--runtime "$runtime"} --holder "$holder")
-    now=$(printf '%s\n' "$leased" | field udid)
-    [ -n "$now" ] && [ "$now" = "${udid:-$now}" ] || { echo "not the simulator leased: $leased" >&2; exit 1; }
-    udid=$now
-}
 ask() {
     xcrun simctl install "$udid" "$app"
     xcrun simctl launch "$udid" com.example.asker >/dev/null

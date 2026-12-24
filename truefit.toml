@@ -183,6 +183,16 @@ why = "the reset runs inside a release or a lease, while that command holds the 
 why_forever = true
 
 [[promise]]
+name = "no-log-left"
+source = "docs/adr/0004-a-release-empties-the-log.md"
+says = "so no text one lease logged reaches the next"
+check = [
+  "test the log of a lease is gone at the next, its holder released or dead",
+]
+why = "the reset runs inside a release or a lease, while that command holds the simulator and no other lease can take it"
+why_forever = true
+
+[[promise]]
 name = "newer-file-read"
 source = "docs/adr/0002-the-pool-and-its-file.md"
 says = "never leases or deletes such a simulator"
