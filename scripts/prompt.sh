@@ -3,7 +3,8 @@
 # standing never reaches the next lease: an app asks for the contacts, the
 # lease ends with the prompt up, first by a release and then by its holder's
 # death, and the next lease's screen is the home screen a release with no
-# prompt left. A prompt that never came up fails it too. It deletes the simulator it made when it ends.
+# prompt left. A prompt that never came up fails it too: the
+# second, after the release, comes up only if no refusal was left either. It deletes the simulator it made when it ends.
 #
 #   scripts/prompt.sh [<simhangar>] [iPhone|iPad|<device type>] [<runtime>]
 #

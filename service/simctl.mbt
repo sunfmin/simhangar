@@ -325,18 +325,14 @@ async fn restart_springboard(udid : String) -> Unit raise Failed {
 }
 
 ///|
-/// Resets `udid` to what a fresh simulator has, but its apps: no system
-/// prompt standing, every privacy grant revoked, the keychain emptied, the
-/// light appearance, the text size `large`, no increased contrast, no status
-/// bar override, no simulated location, an empty pasteboard, a
-/// `testmanagerd` just started and every service of the trim turned off
-/// again; and, when `photos` (the lease had the photo library's services on,
-/// which alone write it), the photo library of a fresh simulator. Answers
-/// the services it turned off.
+/// Resets `udid` to what a fresh simulator has, but its apps: every
+/// privacy grant revoked, the keychain emptied, the light appearance, the
+/// text size `large`, no increased contrast, no status bar override, no
+/// simulated location, an empty pasteboard, a `testmanagerd` just started
+/// and every service of the trim turned off again; and, when `photos` (the
+/// lease had the photo library's services on, which alone write it), the
+/// photo library of a fresh simulator. Answers the services it turned off.
 async fn reset(udid : String, photos : Bool) -> Array[String] {
-  // First, so what a prompt's end records is reset after it, and the home
-  // screen has the rest of the reset to show in.
-  restart_springboard(udid)
   for
     args in [
       ["privacy", udid, "reset", "all"],

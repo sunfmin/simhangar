@@ -13,10 +13,10 @@
     "runtimes": "agree"
   },
   "date": "2026-12-24",
-  "digest": "1e1ee162162ae281357358c38ef4cea5b6b01a65d2f004e64462ab99805864d6",
+  "digest": "d5200c2ccab8a9884ba10ea84964bad70c5b7e608a9a77d4e7cf4ba989c4de46",
   "inputs": {
     "tests/standins/shape": "cd9cc16e7da600dd34126c8ed950d7dc883bd3a399308aa6dc3e35b4ff134d10",
-    "tests/standins/xcrun": "a7c95febd4a416774ce98d0002afc7a7a4ce42cda725cbc242df18c6abb0f1c9",
+    "tests/standins/xcrun": "ab28fdead84f59d2ab691b3cadff31af5b269042b9ce1545adef140bbbfdb4f0",
     "truefit.toml [[standin]]": "5997ed23cf8f0d79d77fb3a752049fb245781707c8405e66b279a234456c9199"
   },
   "target": null,

@@ -263,14 +263,18 @@ async fn ready(
 }
 
 ///|
-/// Uninstalls every app installed in `udid` but `keep`, then resets it,
-/// its photo library too when `photos`: the apps uninstalled, those kept
-/// and the services turned off.
+/// Takes away any system prompt standing in `udid`, uninstalls every app
+/// installed but `keep`, then resets it, its photo library too when
+/// `photos`: the apps uninstalled, those kept and the services turned off.
 async fn clean(
   udid : String,
   keep : Array[String],
   photos~ : Bool,
 ) -> (Array[String], Array[String], Array[String]) {
+  // First: a prompt it ends is recorded as a refusal of the app that asked,
+  // which only that app's uninstall, or a reset that names it, clears; and
+  // the home screen has the rest of the reset to show in.
+  restart_springboard(udid)
   let kept = []
   let uninstalled = []
   for app in user_apps(udid) {
@@ -278,6 +282,9 @@ async fn clean(
   }
   for app in uninstalled {
     simctl(["uninstall", udid, app]) |> ignore
+  }
+  for app in kept {
+    simctl(["privacy", udid, "reset", "all", app]) |> ignore
   }
   let off = reset(udid, photos)
   (uninstalled, kept, off)

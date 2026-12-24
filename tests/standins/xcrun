@@ -9,8 +9,9 @@
 # state, holding one sample photo), `running/` (a file for each service a
 # kickstart started; like launchd_sim, enabling one does not start it) and
 # `primed`, there once a request has opened the photo library of the
-# assetsd running, `prompt`, there while a system prompt stands (a `launch`
-# puts one up, as an app that asks for the contacts does), and `springboard`,
+# assetsd running, `prompt`, the app whose system prompt stands (a `launch`
+# puts one up, as an app that asks for the contacts does), `privacy/` (a file
+# for each app a grant or a refusal is recorded of), and `springboard`,
 # the pid of the SpringBoard running, 0 until it has started. Each call is appended to `calls`. Like
 # launchd_sim, a boot reads the disable store under $SIMHANGAR_STORE_ROOT.
 # $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers;
@@ -72,7 +73,7 @@ create)
     printf '%s' "$3" >"$dir/type"
     printf '%s' "$4" >"$dir/runtime"
     printf 'Shutdown' >"$dir/state"
-    mkdir -p "$dir/disabled" "$dir/running" "$dir/data"
+    mkdir -p "$dir/disabled" "$dir/running" "$dir/privacy" "$dir/data"
     cp -R -p "$state/runtime/SampleContent/Media" "$dir/data/Media"
     : >"$dir/apps"
     echo "$udid"
@@ -114,12 +115,13 @@ install)
     ;;
 launch)
     device "$2"
-    : >"$dir/prompt"
+    printf '%s' "$3" >"$dir/prompt"
     ;;
 uninstall)
     device "$2"
     grep -vx "$3" "$dir/apps" >"$dir/apps.new" || true
     mv "$dir/apps.new" "$dir/apps"
+    rm -f "$dir/privacy/$3"
     ;;
 listapps)
     device "$2"
@@ -158,7 +160,12 @@ addmedia)
         cp "$file" "$dir/data/Media/DCIM/100APPLE/"
     done
     ;;
-privacy | keychain | ui | status_bar | location | pbcopy)
+privacy)
+    device "$2"
+    # Like the real one, `reset all` clears only the records of the app named.
+    [ -z "${5:-}" ] || rm -f "$dir/privacy/$5"
+    ;;
+keychain | ui | status_bar | location | pbcopy)
     device "$2"
     ;;
 spawn)
@@ -200,9 +207,10 @@ spawn)
     kickstart)
         # The last argument names the service: started unless disabled.
         for last in "$@"; do :; done
-        # A prompt is SpringBoard's own, gone with it.
+        # A prompt is SpringBoard's own, gone with it, a refusal recorded.
         if [ "$last" = user/foreground/com.apple.SpringBoard ]; then
             [ "$fault" = springboard ] && { echo "Could not kickstart service" >&2; exit 113; }
+            [ -f "$dir/prompt" ] && : >"$dir/privacy/$(cat "$dir/prompt")"
             rm -f "$dir/prompt"
             echo $(( $(cat "$dir/springboard") + 1 )) >"$dir/springboard"
             : >"$dir/starting"

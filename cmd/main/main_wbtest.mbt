@@ -639,20 +639,34 @@ async test "a system prompt left standing is gone at the next lease, its holder 
       (text(leased, "udid"), text(leased, "from"))
     }
     let (udid, _) = lease(first)
-    let prompt = "\{dir}/xcrun/devices/\{udid}/prompt"
-    let starting = "\{dir}/xcrun/devices/\{udid}/starting"
-    xcrun_in(dir, ["simctl", "launch", udid, "com.example.asker"])
-    assert_true(@fs.exists(prompt))
-    assert_eq(answer_in(exe, dir, ["release", udid, "--idle", "600"]).0, 0)
-    // Gone, and the release waited until SpringBoard had started again.
-    assert_eq((@fs.exists(prompt), @fs.exists(starting)), (false, false))
-    assert_eq(lease(first), (udid, "idle"))
-    xcrun_in(dir, ["simctl", "launch", udid, "com.example.asker"])
+    let device = "\{dir}/xcrun/devices/\{udid}"
+    // Gone, with the refusal its end records, and SpringBoard has started
+    // again.
+    let clear = async fn() {
+      assert_false(@fs.exists("\{device}/prompt"))
+      assert_false(@fs.exists("\{device}/starting"))
+      assert_eq(@fs.readdir("\{device}/privacy"), [])
+    }
+    let ask = async fn() {
+      xcrun_in(dir, ["simctl", "install", udid, "com.example.asker"])
+      xcrun_in(dir, ["simctl", "launch", udid, "com.example.asker"])
+      assert_true(@fs.exists("\{device}/prompt"))
+    }
+    for keep in [[], ["--keep-app", "com.example.asker"]] {
+      ask()
+      assert_eq(
+        answer_in(exe, dir, ["release", udid, "--idle", "600"] + keep).0,
+        0,
+      )
+      clear()
+      assert_eq(lease(first), (udid, "idle"))
+    }
+    ask()
     kill(first)
     let second = holder()
     defer @async.protect_from_cancel(() => kill(second))
     assert_eq(lease(second), (udid, "reset"))
-    assert_eq((@fs.exists(prompt), @fs.exists(starting)), (false, false))
+    clear()
     // One whose SpringBoard does not restart is not leased again.
     let (code, refused, _) = answer_in(exe, dir, ["release", udid], extra={
       "FAKE_XCRUN_FAULT": "springboard",
