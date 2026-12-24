@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Restarting `tccd` alone is quicker, but takes away only the privacy prompts.",
+  "source": "docs/adr/0002-the-pool-and-its-file.md:11"
+}

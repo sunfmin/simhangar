@@ -626,6 +626,44 @@ async test "a release uninstalls the lease's apps but those kept, and resets the
 }
 
 ///|
+async test "a system prompt left standing is gone at the next lease, its holder released or dead" {
+  let exe = binary()
+  @scratch.with_dir("prompt", async fn(dir) {
+    let first = holder()
+    let lease = async fn(holder : Int32) -> (String, String) {
+      let (_, leased, _) = answer_in(exe, dir, [
+        "lease",
+        "--holder",
+        holder.to_string(),
+      ])
+      (text(leased, "udid"), text(leased, "from"))
+    }
+    let (udid, _) = lease(first)
+    let prompt = "\{dir}/xcrun/devices/\{udid}/prompt"
+    let starting = "\{dir}/xcrun/devices/\{udid}/starting"
+    xcrun_in(dir, ["simctl", "launch", udid, "com.example.asker"])
+    assert_true(@fs.exists(prompt))
+    assert_eq(answer_in(exe, dir, ["release", udid, "--idle", "600"]).0, 0)
+    // Gone, and the release waited until SpringBoard had started again.
+    assert_eq((@fs.exists(prompt), @fs.exists(starting)), (false, false))
+    assert_eq(lease(first), (udid, "idle"))
+    xcrun_in(dir, ["simctl", "launch", udid, "com.example.asker"])
+    kill(first)
+    let second = holder()
+    defer @async.protect_from_cancel(() => kill(second))
+    assert_eq(lease(second), (udid, "reset"))
+    assert_eq((@fs.exists(prompt), @fs.exists(starting)), (false, false))
+    // One whose SpringBoard does not restart is not leased again.
+    let (code, refused, _) = answer_in(exe, dir, ["release", udid], extra={
+      "FAKE_XCRUN_FAULT": "springboard",
+    })
+    assert_eq(code, 5)
+    assert_true(text(refused, "error").contains("com.apple.SpringBoard"))
+    assert_eq(@fs.readdir("\{dir}/xcrun/devices"), [])
+  })
+}
+
+///|
 async test "at a limit of one a second lease waits, and has the simulator once its holder is killed" {
   let exe = binary()
   @scratch.with_dir("queue", async fn(dir) {

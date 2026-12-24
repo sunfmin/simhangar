@@ -9,9 +9,12 @@
 # state, holding one sample photo), `running/` (a file for each service a
 # kickstart started; like launchd_sim, enabling one does not start it) and
 # `primed`, there once a request has opened the photo library of the
-# assetsd running. Each call is appended to `calls`. Like
+# assetsd running, `prompt`, there while a system prompt stands (a `launch`
+# puts one up, as an app that asks for the contacts does), and `springboard`,
+# the pid of the SpringBoard running, 0 until it has started. Each call is appended to `calls`. Like
 # launchd_sim, a boot reads the disable store under $SIMHANGAR_STORE_ROOT.
-# $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers.
+# $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers;
+# =springboard, a restart of SpringBoard.
 set -u
 state=${FAKE_XCRUN_STATE:-${TMPDIR:-/tmp}/fake-xcrun}
 # Without the commands it runs (a PATH that lost them), it fails, not half answers.
@@ -82,6 +85,7 @@ boot)
         exit 149
     fi
     printf 'Booted' >"$dir/state"
+    echo 100 >"$dir/springboard"
     store="${SIMHANGAR_STORE_ROOT:-/private/var/tmp}/com.apple.CoreSimulator.SimDevice.$2/disabled.plist"
     if [ -f "$store" ]; then
         for label in $(awk -F"[<>]" "/<key>/ { key = \$3; next } /<true\\/>/ && key != \"\" { print key } { key = \"\" }" "$store"); do
@@ -107,6 +111,10 @@ delete)
 install)
     device "$2"
     printf '%s\n' "$3" >>"$dir/apps"
+    ;;
+launch)
+    device "$2"
+    : >"$dir/prompt"
     ;;
 uninstall)
     device "$2"
@@ -156,7 +164,18 @@ privacy | keychain | ui | status_bar | location | pbcopy)
 spawn)
     device "$2"
     [ "$(cat "$dir/state")" = Booted ] || { echo "Unable to lookup in current state: Shutdown" >&2; exit 149; }
-    [ "$3" = launchctl ] || { echo "spawn: only launchctl here" >&2; exit 64; }
+    if [ "$*" = "spawn $2 notifyutil -g com.apple.springboard.finishedstartup" ]; then
+        # Like the real one, 0 while a restarted SpringBoard starts, whose
+        # pid is the state once it has: here, from the second time asked.
+        if [ -f "$dir/starting" ]; then
+            rm "$dir/starting"
+            echo "$5 0"
+        else
+            echo "$5 $(cat "$dir/springboard")"
+        fi
+        exit 0
+    fi
+    [ "$3" = launchctl ] || { echo "spawn: only launchctl and that notifyutil here" >&2; exit 64; }
     label=${5#system/}
     case "$4" in
     print-disabled)
@@ -181,6 +200,13 @@ spawn)
     kickstart)
         # The last argument names the service: started unless disabled.
         for last in "$@"; do :; done
+        # A prompt is SpringBoard's own, gone with it.
+        if [ "$last" = user/foreground/com.apple.SpringBoard ]; then
+            [ "$fault" = springboard ] && { echo "Could not kickstart service" >&2; exit 113; }
+            rm -f "$dir/prompt"
+            echo $(( $(cat "$dir/springboard") + 1 )) >"$dir/springboard"
+            : >"$dir/starting"
+        fi
         label=${last#system/}
         if [ "$label" = "$last" ] || [ -f "$dir/disabled/$label" ]; then :; else : >"$dir/running/$label" || exit 1; fi
         ;;

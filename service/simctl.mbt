@@ -280,14 +280,63 @@ async fn user_apps(udid : String) -> Array[String] raise Failed {
 }
 
 ///|
-/// Resets `udid` to what a fresh simulator has, but its apps: every
-/// privacy grant revoked, the keychain emptied, the light appearance, the
-/// text size `large`, no increased contrast, no status bar override, no
-/// simulated location, an empty pasteboard, a `testmanagerd` just started
-/// and every service of the trim turned off again; and, when `photos` (the
-/// lease had the photo library's services on, which alone write it), the
-/// photo library of a fresh simulator. Answers the services it turned off.
+/// The home screen's service, which every system prompt is drawn by.
+let springboard : String = "com.apple.SpringBoard"
+
+///|
+/// How long, in seconds, SpringBoard may take to start again.
+let home_within : Int32 = 60
+
+///|
+/// Restarts SpringBoard in `udid`, which takes away every system prompt
+/// left standing, whichever service asked for it, and waits until it has
+/// started: the home screen shows about 0.7 s after (measured on iOS 27.2
+/// and 27.3).
+async fn restart_springboard(udid : String) -> Unit raise Failed {
+  // Its state is the pid of the SpringBoard that started, 0 while none has.
+  let started = async fn() -> String raise Failed {
+    let said = simctl([
+      "spawn", udid, "notifyutil", "-g", "com.apple.springboard.finishedstartup",
+    ])
+    said.trim().split(" ").to_array().last().unwrap_or("0").to_owned()
+  }
+  let before = started()
+  let (code, said) = launchctl(udid, [
+    "kickstart",
+    "-k",
+    "user/foreground/\{springboard}",
+  ])
+  if code != 0 {
+    raise Failed(
+      "`launchctl kickstart -k user/foreground/\{springboard}` failed in \{udid} (\{code}): \{said.trim()}",
+    )
+  }
+  let start = now_ms()
+  while now_ms() - start < home_within.to_int64() * 1000 {
+    let now = started()
+    if now != "0" && now != before {
+      return
+    }
+    @async.sleep(100)
+  }
+  raise Failed(
+    "\{springboard} did not start again in \{udid} within \{home_within}s",
+  )
+}
+
+///|
+/// Resets `udid` to what a fresh simulator has, but its apps: no system
+/// prompt standing, every privacy grant revoked, the keychain emptied, the
+/// light appearance, the text size `large`, no increased contrast, no status
+/// bar override, no simulated location, an empty pasteboard, a
+/// `testmanagerd` just started and every service of the trim turned off
+/// again; and, when `photos` (the lease had the photo library's services on,
+/// which alone write it), the photo library of a fresh simulator. Answers
+/// the services it turned off.
 async fn reset(udid : String, photos : Bool) -> Array[String] {
+  // First, so what a prompt's end records is reset after it, and the home
+  // screen has the rest of the reset to show in.
+  restart_springboard(udid)
   for
     args in [
       ["privacy", udid, "reset", "all"],
