@@ -1,0 +1,14 @@
+{
+  "tip": "2d2e2ebcf0b11824351fb94c6fb52ae1d0df8781",
+  "from": "b04b49f4f37de01b043a8e4f119748555b93d7a9",
+  "pool": 1,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/simctl.mbt:449:8: replace now_ms() - start >= within.to_int64() * 1000 with true in until [m-8a9cbc422b39a2bd]",
+        "outcome": "killed",
+        "at": "8:8"
+      }
+    ]
+  }
+}

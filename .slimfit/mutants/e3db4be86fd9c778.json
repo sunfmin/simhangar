@@ -1,0 +1,7 @@
+{
+  "tree": "2d2e2ebcf0b11824351fb94c6fb52ae1d0df8781+d1fba762150c532c",
+  "picker": "grok:01a2a94c-43f8-7562-af3d-52ab6d7849f0:grok-4.7-build",
+  "author": "claude-code:108672d6-66a7-529a-84f1-4a20ace44058:opus",
+  "none": "The new wait test holds until's deadline on both sides: three polls inside a 30s window must finish, and a 0s bound must raise \"too late\", so forcing that comparison true, false, inverted, summed, or divided each fails one of those asserts.",
+  "added_lines": 17
+}
