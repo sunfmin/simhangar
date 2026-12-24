@@ -426,18 +426,31 @@ async fn empty_log(udid : String) -> Unit {
       "`launchctl kickstart -k system/\{logd}` failed in \{udid} (\{code}): \{said.trim()}",
     )
   }
-  let start = now_ms()
-  while !@fs.exists("\{store}/version.plist") {
-    if now_ms() - start >= log_within.to_int64() * 1000 {
-      raise Failed(
-        "\{logd} made no new store in \{udid} within \{log_within}s of its restart",
-      )
-    }
-    @async.sleep(50)
-  }
+  until(
+    "\{logd} made no new store in \{udid} within \{log_within}s of its restart",
+    log_within,
+    () => @fs.exists("\{store}/version.plist"),
+  )
   shell("the old log of \{udid} could not be deleted", "rm -rf \"$1.old\"", [
     store,
   ])
+}
+
+///|
+/// Waits until `ready`, asked every 50 ms, answers true; raises `failure`
+/// when it has not within `within` seconds.
+async fn until(
+  failure : String,
+  within : Int32,
+  ready : async () -> Bool,
+) -> Unit {
+  let start = now_ms()
+  while !ready() {
+    if now_ms() - start >= within.to_int64() * 1000 {
+      raise Failed(failure)
+    }
+    @async.sleep(50)
+  }
 }
 
 ///|
