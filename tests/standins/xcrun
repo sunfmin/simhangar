@@ -15,7 +15,8 @@
 # the pid of the SpringBoard running, 0 until it has started. Each call is appended to `calls`. Like
 # launchd_sim, a boot reads the disable store under $SIMHANGAR_STORE_ROOT.
 # $FAKE_XCRUN_FAULT=boot makes a boot fail, as one launchd_sim never answers;
-# =springboard, a restart of SpringBoard.
+# =springboard, a restart of SpringBoard; =pasteboard, `pbcopy`, as simctl
+# itself ends when this Mac's pasteboard does not answer.
 set -u
 state=${FAKE_XCRUN_STATE:-${TMPDIR:-/tmp}/fake-xcrun}
 # Without the commands it runs (a PATH that lost them), it fails, not half answers.
@@ -165,7 +166,14 @@ privacy)
     # Like the real one, `reset all` clears only the records of the app named.
     [ -z "${5:-}" ] || rm -f "$dir/privacy/$5"
     ;;
-keychain | ui | status_bar | location | pbcopy)
+pbcopy)
+    device "$2"
+    if [ "$fault" = pasteboard ]; then
+        echo "Segmentation fault: 11" >&2
+        exit 139
+    fi
+    ;;
+keychain | ui | status_bar | location)
     device "$2"
     ;;
 spawn)

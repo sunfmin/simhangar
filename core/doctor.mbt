@@ -7,6 +7,10 @@
 pub let resource : String = "simhangar"
 
 ///|
+/// What mends this Mac's pasteboard when it does not answer.
+pub let pasteboard_fix : String = "log in to this Mac, at its screen or by Screen Sharing, as the user simhangar runs as: an account with no graphical login has no pasteboard; if that user is logged in, log out and in again. `simhangar doctor` says whether it answers"
+
+///|
 /// What factorium says of the resource that mirrors the pool, as read.
 #derive(Eq, Debug)
 pub(all) enum Declared {
@@ -22,11 +26,13 @@ pub(all) enum Declared {
 ///|
 /// What is wrong on this Mac for the pool, each with its fix: `pool` the
 /// pool as read, or why its file does not read; `simctl` its runtimes and
-/// simulators, or why `xcrun simctl` failed; `declared` factorium's
+/// simulators, or why `xcrun simctl` failed; `pasteboard` why this Mac's
+/// pasteboard does not answer, none when it does; `declared` factorium's
 /// resource.
 pub fn diagnose(
   pool : Result[Pool, String],
   simctl : Result[(Array[Runtime], Array[Listed]), String],
+  pasteboard : String?,
   declared : Declared,
 ) -> FixedArray[Finding] {
   let findings : Array[Finding] = []
@@ -74,6 +80,9 @@ pub fn diagnose(
         finding: why,
         fix: "install Xcode, and select it: `sudo xcode-select -s /Applications/Xcode.app`",
       })
+  }
+  if pasteboard is Some(why) {
+    findings.push({ finding: why, fix: pasteboard_fix, })
   }
   let limit = pool.limit.get()
   match declared {
