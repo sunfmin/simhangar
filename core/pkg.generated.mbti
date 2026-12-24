@@ -12,7 +12,7 @@ pub let binary : String
 
 pub let default_limit : Int32
 
-pub fn diagnose(Result[Pool, String], Result[(Array[Runtime], Array[Listed]), String], Declared) -> FixedArray[Finding]
+pub fn diagnose(Result[Pool, String], Result[(Array[Runtime], Array[Listed]), String], String?, Declared) -> FixedArray[Finding]
 
 pub fn gone(Pool, Array[Listed]) -> (Array[String], Array[String])
 
@@ -30,6 +30,8 @@ pub fn newest(Array[Runtime]) -> Runtime?
 
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
+pub let pasteboard_fix : String
+
 pub let photos_within : Int32
 
 pub let resource : String
@@ -45,7 +47,7 @@ pub fn version_of(String) -> FixedArray[Int32]?
 // Types and methods
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
-  Leased(udid~ : String, name~ : String, device_type~ : String, runtime~ : String, from~ : Origin, needs~ : FixedArray[Need], turned_on~ : FixedArray[String], untrimmed~ : FixedArray[String], ms~ : Int32)
+  Leased(udid~ : String, name~ : String, device_type~ : String, runtime~ : String, from~ : Origin, needs~ : FixedArray[Need], turned_on~ : FixedArray[String], untrimmed~ : FixedArray[String], pasteboard_left~ : Bool, ms~ : Int32)
   Released(released~ : String, uninstalled~ : FixedArray[String], kept~ : FixedArray[String], turned_off~ : FixedArray[String], ms~ : Int32)
   Status(Pool)
   Limited(limit~ : Int32, changed~ : Bool?, undo~ : String?)
@@ -178,7 +180,7 @@ pub fn Pool::lease(Self, Kind, Int32, Int64) -> (Self, Lease)
 pub fn Pool::leased(Self, String, Int32, Int32, Array[String]) -> Self?
 pub fn Pool::limited(Self, Limit) -> Self
 pub fn Pool::pids(Self) -> Array[Int32]
-pub fn Pool::release(Self, String, Int32, Int64, Int32) -> Self?
+pub fn Pool::release(Self, String, Int32, Int64, Int32, dirty~ : Bool) -> Self?
 pub fn Pool::releasing(Self, String, Int32) -> (Self, Array[String])?
 pub fn Pool::settle(Self, Int64, Array[Int32], Array[String], Array[String]) -> (Self, Settled)
 pub impl @json.FromJson for Pool
@@ -193,6 +195,7 @@ pub(all) enum Refusal {
   NeedsOff
   NotLeased
   PoolUnreadable
+  PasteboardDown
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode

@@ -28,6 +28,8 @@ pub(all) enum Refusal {
   NotLeased
   /// The pool's file does not read.
   PoolUnreadable
+  /// This Mac's own pasteboard does not answer.
+  PasteboardDown
 }
 
 ///|
@@ -46,6 +48,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     NeedsOff,
     NotLeased,
     PoolUnreadable,
+    PasteboardDown,
   ]
 }
 
@@ -59,6 +62,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     NeedsOff => "needs_off"
     NotLeased => "not_leased"
     PoolUnreadable => "pool_unreadable"
+    PasteboardDown => "pasteboard_down"
   }
 }
 
@@ -79,6 +83,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The pool holds no lease of that udid: it was released already, or never leased, or its holder ended and the pool freed it."
     PoolUnreadable =>
       "The pool's file does not read, or its directory cannot be written: the message names the file. A newer simhangar's file reads in an older one, unless it is broken."
+    PasteboardDown =>
+      "This Mac's own pasteboard does not answer, so `simctl` can empty no simulator's: the fault is the Mac's, and no simulator is deleted for it. The release reset all else and kept the simulator, to be reset again before its next lease."
   }
 }
 
@@ -130,6 +136,7 @@ pub(all) enum Answer {
     needs~ : FixedArray[Need],
     turned_on~ : FixedArray[String],
     untrimmed~ : FixedArray[String],
+    pasteboard_left~ : Bool,
     ms~ : Int32,
   )
   /// `release`'s answer.
@@ -192,6 +199,7 @@ pub fn Refusal::exit_code(
     NeedsOff => ExitCode::new(6)
     NotLeased => ExitCode::new(7)
     PoolUnreadable => ExitCode::new(8)
+    PasteboardDown => ExitCode::new(9)
   }
 }
 

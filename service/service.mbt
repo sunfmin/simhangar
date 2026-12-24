@@ -102,7 +102,7 @@ async fn lease(
   for _ in 0..<tries {
     let (udid, from) = take(kind, "\{@core.named}\{type_name}", me)
     let ready = try {
-      let untrimmed = ready(udid, from, boot_within)
+      let (untrimmed, left) = ready(udid, from, boot_within)
       let on = @trim.turned_on(needs)
       turn_on(udid, on, root)
       let found = disabled(udid)
@@ -110,7 +110,7 @@ async fn lease(
         let off = @trim.still_off(@trim.turned_on([name]), found)
         @core.Need::{ feature: name, off: FixedArray::from_array(off), }
       })
-      Ok((untrimmed, on, states))
+      Ok((untrimmed, left, on, states))
     } catch {
       Failed(why) => Err(why)
       error => Err("\{error}")
@@ -120,7 +120,7 @@ async fn lease(
         said.push(why)
         discard(udid, me)
       }
-      Ok((untrimmed, on, states)) => {
+      Ok((untrimmed, left, on, states)) => {
         let off = states.iter().flat_map(state => state.off.iter()).collect()
         let photos = if off.is_empty() && needs.contains("photos") {
           start_photos(udid)
@@ -128,7 +128,7 @@ async fn lease(
           None
         }
         if photos is Some(why) {
-          put_back(udid, me, on)
+          put_back(udid, me, on, left)
           return @core.Answer::refuse(
             NeedsOff,
             "\{udid}: the photo library took no import within \{@core.photos_within}s of the start of its \{assetsd}: \{why}",
@@ -136,7 +136,7 @@ async fn lease(
           )
         }
         if !off.is_empty() {
-          put_back(udid, me, on)
+          put_back(udid, me, on, left)
           return @core.Answer::refuse(
             NeedsOff,
             "\{udid}: these services were still disabled once turned on: \{off.join(", ")}",
@@ -167,6 +167,7 @@ async fn lease(
           needs=FixedArray::from_array(states),
           turned_on=FixedArray::from_array(on),
           untrimmed=FixedArray::from_array(untrimmed),
+          pasteboard_left=left,
           ms=(now_ms() - start).to_int(),
         )
       }
@@ -229,12 +230,15 @@ async fn take(
 ///|
 /// Makes `udid`, had `from` the pool, ready for its lease: boots one shut
 /// down, trimmed from its first boot; resets one whose holder died; and
-/// turns off any trimmed service running. Answers those still running.
+/// turns off any trimmed service running. Answers those still running, and
+/// whether its pasteboard is left as its last holder had it, this Mac's not
+/// answering.
 async fn ready(
   udid : String,
   from : @core.Origin,
   boot_within : Int32,
-) -> Array[String] {
+) -> (Array[String], Bool) {
+  let mut left = false
   match from {
     Created | WasOff => {
       write_store(udid)
@@ -249,28 +253,29 @@ async fn ready(
         boot(udid, boot_within)
       }
       // The dead holder's lease may have changed the photo library.
-      clean(udid, [], photos=true) |> ignore
+      left = clean(udid, [], photos=true).3 is Some(_)
     }
     WasIdle => ()
   }
   let found = disabled(udid)
   let off = @trim.to_turn_off(found, [])
   if off.is_empty() {
-    return []
+    return ([], left)
   }
   turn_off(udid, off)
-  @trim.to_turn_off(disabled(udid), [])
+  (@trim.to_turn_off(disabled(udid), []), left)
 }
 
 ///|
 /// Takes away any system prompt standing in `udid`, uninstalls every app
 /// installed but `keep`, then resets it, its photo library too when
-/// `photos`: the apps uninstalled, those kept and the services turned off.
+/// `photos`: the apps uninstalled, those kept, the services turned off, and
+/// why its pasteboard is left, as `reset` answers it.
 async fn clean(
   udid : String,
   keep : Array[String],
   photos~ : Bool,
-) -> (Array[String], Array[String], Array[String]) {
+) -> (Array[String], Array[String], Array[String], String?) {
   // First: a prompt it ends is recorded as a refusal of the app that asked,
   // which only that app's uninstall, or a reset that names it, clears; and
   // the home screen has the rest of the reset to show in.
@@ -286,8 +291,8 @@ async fn clean(
   for app in kept {
     simctl(["privacy", udid, "reset", "all", app]) |> ignore
   }
-  let off = reset(udid, photos)
-  (uninstalled, kept, off)
+  let (off, left) = reset(udid, photos)
+  (uninstalled, kept, off, left)
 }
 
 ///|
@@ -329,16 +334,29 @@ async fn discard(udid : String, me : Int32) -> Unit {
 }
 
 ///|
-/// Gives `udid` back to the pool idle, its services `on` turned off again.
-async fn put_back(udid : String, me : Int32, on : Array[String]) -> Unit {
+/// Gives `udid` back to the pool idle, its services `on` turned off again,
+/// still to reset when its pasteboard was `left`.
+async fn put_back(
+  udid : String,
+  me : Int32,
+  on : Array[String],
+  left : Bool,
+) -> Unit {
   turn_off(udid, on)
   locked(pool => {
-    (pool.release(udid, me, now(), @core.idle_seconds).unwrap_or(pool), ())
+    (
+      pool
+      .release(udid, me, now(), @core.idle_seconds, dirty=left)
+      .unwrap_or(pool),
+      (),
+    )
   })
 }
 
 ///|
-/// Releases `udid`: resets it and marks it idle for `idle` seconds.
+/// Releases `udid`: resets it and marks it idle for `idle` seconds. While
+/// this Mac's pasteboard does not answer it is kept, to reset again, and the
+/// release refused.
 async fn release(
   udid : String,
   keep : Array[String],
@@ -378,15 +396,23 @@ async fn release(
         "nothing to do: the next lease makes a simulator in its place",
       )
     }
-    Ok((uninstalled, kept, off)) => {
+    Ok((uninstalled, kept, off, left)) => {
       let idle = if idle < 0 { 0 } else { idle }
+      let dirty = left is Some(_)
       locked(async fn(pool) {
-        let pool = pool.release(udid, me, now(), idle).unwrap_or(pool)
+        let pool = pool.release(udid, me, now(), idle, dirty~).unwrap_or(pool)
         let (pool, _, _) = settle(pool, listing=false)
         (pool, ())
       })
       if idle > 0 {
         reap_detached(idle + 1) |> ignore
+      }
+      if left is Some(why) {
+        return @core.Answer::refuse(
+          PasteboardDown,
+          "\{udid} was reset but for its pasteboard, and is kept, to be reset again before its next lease: \{why}",
+          @core.pasteboard_fix,
+        )
       }
       Released(
         released=udid,
@@ -445,14 +471,15 @@ async fn reap(after : Int32) -> @core.Answer {
 
 ///|
 /// What is wrong on this Mac for the pool, each with its fix: the pool's
-/// file, `simctl` and factorium read here, judged by `@core.diagnose`.
+/// file, `simctl`, the pasteboard and factorium read here, judged by `@core.diagnose`.
 async fn doctor() -> @core.Answer {
   let pool = Ok(read_pool()) catch {
     Unreadable(why) => Err(why)
     _ => Ok(@core.Pool::empty())
   }
   let simctl = Ok((runtimes(), listed())) catch { Failed(why) => Err(why) }
-  Doctor(findings=@core.diagnose(pool, simctl, factorium_slots()))
+  let pasteboard = pasteboard_down() catch { Failed(why) => Some(why) }
+  Doctor(findings=@core.diagnose(pool, simctl, pasteboard, factorium_slots()))
 }
 
 ///|

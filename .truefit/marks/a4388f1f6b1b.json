@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It asks by `pbpaste`, which changes nothing and fails only with no pasteboard to read, never on an empty one; `pbcopy` would write over what the user copied.",
+  "source": "docs/adr/0004-when-the-macs-pasteboard-is-down.md:5"
+}

@@ -106,7 +106,8 @@ pub(all) struct Device {
   since : Int64?
   /// How long it stays idle before it is shut down, in seconds.
   idle_for : Int32
-  /// Its holder died before releasing it: the next lease resets it first.
+  /// Not reset, its holder dead or its pasteboard left unemptied: the next
+  /// lease resets it first.
   dirty : Bool
   /// The services its lease turned on, which its release turns off.
   on : FixedArray[String]
@@ -152,7 +153,7 @@ pub(all) enum Lease {
   Wait(ahead~ : Int32)
   /// An idle simulator of its kind, reset at its release.
   Ready(String)
-  /// An idle simulator whose holder died: reset it first.
+  /// An idle simulator left dirty: reset it first.
   Reset(String)
   /// A simulator of its kind kept shut down: boot it, reset it first when
   /// `reset`, once `off` are shut down.
@@ -457,13 +458,15 @@ pub fn Pool::releasing(
 
 ///|
 /// The pool with `udid`, reset by the release `command`, idle from `now`
-/// for `idle_for` seconds: none when `command` no longer holds it.
+/// for `idle_for` seconds, still to reset when `dirty`: none when `command`
+/// no longer holds it.
 pub fn Pool::release(
   self : Pool,
   udid : String,
   command : Int32,
   now : Int64,
   idle_for : Int32,
+  dirty~ : Bool,
 ) -> Pool? {
   guard self.held(udid, command) is Some(device) else { return None }
   Some(
@@ -473,7 +476,7 @@ pub fn Pool::release(
       holder: None,
       since: Some(now),
       idle_for,
-      dirty: false,
+      dirty,
       on: [],
     }),
   )

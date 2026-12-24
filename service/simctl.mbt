@@ -325,6 +325,24 @@ async fn restart_springboard(udid : String) -> Unit raise Failed {
 }
 
 ///|
+/// Why this Mac's own pasteboard, which `simctl pbcopy` goes through, does
+/// not answer: none when it does. It reads it, so what the user copied
+/// stays, and `pbpaste` fails only when there is none to read, not when it
+/// is empty.
+async fn pasteboard_down() -> String? raise Failed {
+  let (code, _, err) = run("/bin/sh", ["-c", "pbpaste >/dev/null"])
+  if code == 0 {
+    None
+  } else {
+    Some(
+      "this Mac's pasteboard does not answer: `pbpaste` failed (\{code}) \{err.trim()}"
+      .trim()
+      .to_owned(),
+    )
+  }
+}
+
+///|
 /// Resets `udid` to what a fresh simulator has, but its apps: every
 /// privacy grant revoked, the keychain emptied, the light appearance, the
 /// text size `large`, no increased contrast, no status bar override, no
@@ -332,8 +350,9 @@ async fn restart_springboard(udid : String) -> Unit raise Failed {
 /// and every service of the trim turned off again; and, when `photos` (the
 /// lease had the photo library's services on, which alone write it), the
 /// photo library of a fresh simulator; and, last, an empty log. Answers the
-/// services it turned off.
-async fn reset(udid : String, photos : Bool) -> Array[String] {
+/// services it turned off, and why the pasteboard alone is left as it was,
+/// when this Mac's own, not the simulator, kept it from being emptied.
+async fn reset(udid : String, photos : Bool) -> (Array[String], String?) {
   for
     args in [
       ["privacy", udid, "reset", "all"],
@@ -343,10 +362,21 @@ async fn reset(udid : String, photos : Bool) -> Array[String] {
       ["ui", udid, "increase_contrast", "disabled"],
       ["status_bar", udid, "clear"],
       ["location", udid, "clear"],
-      // The pasteboard's new contents, read on stdin: none.
-      ["pbcopy", udid],
     ] {
     simctl(args) |> ignore
+  }
+  let left = try {
+    // Its new contents, read on stdin: none.
+    simctl(["pbcopy", udid]) |> ignore
+    None
+  } catch {
+    error => {
+      let down = pasteboard_down()
+      if down is None {
+        raise error
+      }
+      down
+    }
   }
   // The simulator's launchd keeps the service in the domain of the host's
   // user.
@@ -364,7 +394,7 @@ async fn reset(udid : String, photos : Bool) -> Array[String] {
   }
   // Last: what the reset itself ended has logged by then.
   empty_log(udid)
-  off
+  (off, left)
 }
 
 ///|
