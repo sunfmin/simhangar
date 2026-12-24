@@ -1,0 +1,6 @@
+#!/bin/sh
+# A stand-in for `pbpaste`, as simhangar drives it: it reads this Mac's
+# pasteboard to see whether it answers, by the exit alone. $FAKE_PBPASTE_FAULT=down
+# makes it fail as the real one does with no pasteboard to read, silently.
+[ "${FAKE_PBPASTE_FAULT:-}" = down ] && exit 1
+echo "what the user copied"

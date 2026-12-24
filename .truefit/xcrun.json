@@ -10,14 +10,16 @@
     "kickstart-unknown": "agree",
     "listapps-unknown": "agree",
     "notifyutil-unknown": "agree",
+    "pbcopy-fails": "agree",
+    "pbcopy-unknown": "agree",
     "runtimes": "agree"
   },
   "date": "2026-12-24",
-  "digest": "d5200c2ccab8a9884ba10ea84964bad70c5b7e608a9a77d4e7cf4ba989c4de46",
+  "digest": "0be28d8a7972c8399c3243b6ed9f7c40cf4d52a2ce5f9deb0b10585d3749f63e",
   "inputs": {
     "tests/standins/shape": "cd9cc16e7da600dd34126c8ed950d7dc883bd3a399308aa6dc3e35b4ff134d10",
-    "tests/standins/xcrun": "ab28fdead84f59d2ab691b3cadff31af5b269042b9ce1545adef140bbbfdb4f0",
-    "truefit.toml [[standin]]": "5997ed23cf8f0d79d77fb3a752049fb245781707c8405e66b279a234456c9199"
+    "tests/standins/xcrun": "352fd9e1ef896964ef1c5806b60416cffdda6d5b15515d1a2e7ae9c1692fea6c",
+    "truefit.toml [[standin]]": "5c243061449a1417bb576b23f59a7e4bbccb57738e7a8f3cc316aeefdc7e7450"
   },
   "target": null,
   "version": "usage: simctl [--set <path>] [--profiles <path>] <subcommand> ..."

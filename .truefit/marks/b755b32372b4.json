@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "An account with no graphical login has none: `simctl pbcopy` then ends by signal 11 for every simulator.",
+  "source": "docs/adr/0004-when-the-macs-pasteboard-is-down.md:3"
+}

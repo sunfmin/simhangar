@@ -51,6 +51,16 @@ async test "doctor answers its findings, exit 0" {
     let (code, out, err) = answer_in(exe, dir, ["doctor"])
     assert_eq((code, err), (0, ""))
     assert_eq(out, { "findings": [] })
+    let (code, out, _) = answer_in(exe, dir, ["doctor"], extra=no_pasteboard)
+    assert_eq(code, 0)
+    assert_eq(out, {
+      "findings": [
+        {
+          "finding": "this Mac's pasteboard does not answer: `pbpaste` failed (1)",
+          "fix": @core.pasteboard_fix,
+        },
+      ],
+    })
   })
 }
 
@@ -153,7 +163,7 @@ async test "core/request.mbt is what the manual generates" {
 
 ///|
 /// The environment the binary runs in under a test, everything in `dir`:
-/// the stand-in of `xcrun` first on `PATH` and its state, the pool's data
+/// the stand-ins first on `PATH`, the state of `xcrun`'s, the pool's data
 /// directory and launchd's disable stores.
 fn env_in(dir : String) -> Map[String, String] {
   let repo = @env.current_dir().unwrap_or(".")
@@ -673,6 +683,95 @@ async test "a system prompt left standing is gone at the next lease, its holder 
     })
     assert_eq(code, 5)
     assert_true(text(refused, "error").contains("com.apple.SpringBoard"))
+    assert_eq(@fs.readdir("\{dir}/xcrun/devices"), [])
+  })
+}
+
+///|
+/// The environment beside `env_in` in which this Mac's pasteboard does not
+/// answer, so neither `simctl pbcopy` nor `pbpaste` works.
+let no_pasteboard : Map[String, String] = {
+  "FAKE_XCRUN_FAULT": "pasteboard",
+  "FAKE_PBPASTE_FAULT": "down",
+}
+
+///|
+async test "while this Mac's pasteboard does not answer, no simulator is deleted for it, and a lease says what it left" {
+  let exe = binary()
+  @scratch.with_dir("pasteboard-host", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let lease = ["lease", "--holder", holder.to_string()]
+    let (_, leased, _) = answer_in(exe, dir, lease)
+    let udid = text(leased, "udid")
+    assert_eq(at(leased, "pasteboard_left"), Some(false))
+    let dirty = async fn() {
+      let (_, status, _) = answer_in(exe, dir, ["status"])
+      let device = at(status, "devices") |> first
+      assert_eq((text(device, "udid"), text(device, "state")), (udid, "idle"))
+      at(device, "dirty")
+    }
+    xcrun_in(dir, ["simctl", "install", udid, "com.example.tally"])
+    let (code, refused, _) = answer_in(
+      exe,
+      dir,
+      ["release", udid],
+      extra=no_pasteboard,
+    )
+    assert_eq(code, 9, msg=refused.stringify())
+    let fault = at(refused, "faults") |> first
+    assert_eq(text(fault, "code"), "pasteboard_down")
+    assert_true(
+      text(fault, "message").contains("this Mac's pasteboard does not answer"),
+      msg=refused.stringify(),
+    )
+    assert_eq(text(fault, "fix"), @core.pasteboard_fix)
+    // Kept, all else reset, to be reset again before its next lease.
+    assert_eq(dirty(), Some(true))
+    assert_eq(@fs.read_text("\{dir}/xcrun/devices/\{udid}/apps"), "")
+    // A lease refused for its needs leaves it so too.
+    let disabled = "\{dir}/xcrun/devices/\{udid}/disabled"
+    chmod("555", disabled)
+    defer @async.protect_from_cancel(() => chmod("755", disabled))
+    let (code, _, _) = answer_in(
+      exe,
+      dir,
+      lease + ["--needs", "push"],
+      extra=no_pasteboard,
+    )
+    assert_eq(code, 6)
+    chmod("755", disabled)
+    assert_eq(dirty(), Some(true))
+    // The next holder has it, told that its pasteboard is not emptied.
+    let (code, again, _) = answer_in(exe, dir, lease, extra=no_pasteboard)
+    assert_eq(code, 0, msg=again.stringify())
+    assert_eq((text(again, "udid"), text(again, "from")), (udid, "reset"))
+    assert_eq(at(again, "pasteboard_left"), Some(true))
+    // Once the pasteboard answers, a release empties it.
+    assert_eq(answer_in(exe, dir, ["release", udid, "--idle", "600"]).0, 0)
+    assert_eq(dirty(), Some(false))
+  })
+}
+
+///|
+async test "a simulator whose own pasteboard fails is deleted, this Mac's answering" {
+  let exe = binary()
+  @scratch.with_dir("pasteboard-own", async fn(dir) {
+    let holder = holder()
+    defer @async.protect_from_cancel(() => kill(holder))
+    let (_, leased, _) = answer_in(exe, dir, [
+      "lease",
+      "--holder",
+      holder.to_string(),
+    ])
+    let (code, refused, _) = answer_in(
+      exe,
+      dir,
+      ["release", text(leased, "udid")],
+      extra={ "FAKE_XCRUN_FAULT": "pasteboard" },
+    )
+    assert_eq(code, 5, msg=refused.stringify())
+    assert_true(text(refused, "error").contains("simctl pbcopy"))
     assert_eq(@fs.readdir("\{dir}/xcrun/devices"), [])
   })
 }

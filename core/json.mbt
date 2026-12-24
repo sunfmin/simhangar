@@ -118,6 +118,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       needs~,
       turned_on~,
       untrimmed~,
+      pasteboard_left~,
       ms~,
     ) =>
       {
@@ -129,6 +130,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "needs": ToJson::to_json(needs),
         "turned_on": ToJson::to_json(turned_on),
         "untrimmed": ToJson::to_json(untrimmed),
+        "pasteboard_left": ToJson::to_json(pasteboard_left),
         "ms": ToJson::to_json(ms),
       }
     Released(released~, uninstalled~, kept~, turned_off~, ms~) =>
@@ -183,6 +185,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
       needs=@json.from_json(object.get("needs").unwrap_or([]), path~),
       turned_on=@json.from_json(object.get("turned_on").unwrap_or([]), path~),
       untrimmed=@json.from_json(object.get("untrimmed").unwrap_or([]), path~),
+      pasteboard_left=object.get("pasteboard_left") is Some(True),
       ms=@json.from_json(object.get("ms").unwrap_or(0), path~),
     )
   } else if object.get("released") is Some(String(released)) {

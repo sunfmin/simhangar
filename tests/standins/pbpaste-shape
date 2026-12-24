@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs `pbpaste` (the real one, or its stand-in, given first) and prints
+# only its exit code, all simhangar reads of it, for truefit's contract:
+# never what the user copied. Given `unreachable` after it, it runs it where
+# the pasteboard's service cannot be reached, as in an account with no
+# graphical login.
+pbpaste=$1
+# A path given relative to the repo, run from another directory.
+case $pbpaste in
+/*) ;;
+*/*) [ -e "$pbpaste" ] || pbpaste="$(cd "$(dirname "$0")/../.." && pwd)/$pbpaste" ;;
+esac
+if [ "${2:-}" = unreachable ]; then
+    sandbox-exec -p '(version 1) (allow default) (deny mach-lookup (global-name "com.apple.pasteboard.1"))' "$pbpaste" >/dev/null 2>&1
+else
+    "$pbpaste" >/dev/null 2>&1
+fi
+echo "exit $?"

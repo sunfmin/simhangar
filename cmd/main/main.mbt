@@ -71,7 +71,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           $|Then it turns on, live, the services of each `--needs` ([needs](help:needs)), and checks each is no longer disabled. For `photos` it also starts the photo library's `com.apple.assetsd` and answers once the library takes an import, at most \{@core.photos_within} s from that start, so the first `xcrun simctl addmedia` imports: it asks `addmedia` for a file that is not there, which adds nothing, until the answer is that the file is missing, not that the library is opening; the library migrates meanwhile (a photos lease takes 7 to 17 s). On some simulators that answer ends `simctl` itself, whose crash report macOS keeps. The simulator is leased to `--holder`, its parent process when not given: the shell of the script that ran it. When the holder ends without a release, the next command of the pool frees the lease, and the simulator is reset before its next lease.
           #|
-          #|Answers `{"udid": "…", "name": "simhangar iPhone 18 Pro", "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro", "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "from": "idle", "needs": [{"feature": "push", "on": true, "off": []}], "turned_on": ["com.apple.apsd", …], "untrimmed": [], "ms": 812}`. `from` is how it was had: `idle`, `reset` (idle, its holder died), `off` (booted again) or `new` (created). `untrimmed` names the trimmed services still running, which cost memory alone. `ms` is the time the lease took, its wait in the queue among it.
+          #|Answers `{"udid": "…", "name": "simhangar iPhone 18 Pro", "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro", "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "from": "idle", "needs": [{"feature": "push", "on": true, "off": []}], "turned_on": ["com.apple.apsd", …], "untrimmed": [], "pasteboard_left": false, "ms": 812}`. `from` is how it was had: `idle`, `reset` (idle, its holder died or its pasteboard could not be emptied), `off` (booted again) or `new` (created). `untrimmed` names the trimmed services still running, which cost memory alone. `pasteboard_left` is true when the simulator's pasteboard still holds what its last holder left: this Mac's own does not answer, without which `simctl` can neither empty nor fill one (`simhangar doctor` names the fix). `ms` is the time the lease took, its wait in the queue among it.
           #|
           #|It may refuse `unknown_need`, `no_simulator`, `simulator_failed`, `needs_off` or `pool_unreadable`; a simulator that fails its boot or its reset is deleted, and the next lease makes one in its place.
         ),
@@ -122,7 +122,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|The simulator then stays booted and idle for `--idle` seconds, after which it is shut down and kept: a process it starts, `simhangar reap`, does it, as does any command of the pool run later. It is never deleted, but when its runtime is gone or replaced by a newer one of the same major version.
           #|
-          #|Answers `{"released": "<udid>", "uninstalled": ["com.example.app"], "kept": [], "turned_off": ["com.apple.apsd"], "ms": 1830}`. It may refuse `not_leased` (the pool holds no lease of that udid), `simulator_failed` (it could not be reset, so it was deleted) or `pool_unreadable`.
+          #|Answers `{"released": "<udid>", "uninstalled": ["com.example.app"], "kept": [], "turned_off": ["com.apple.apsd"], "ms": 1830}`. It may refuse `not_leased` (the pool holds no lease of that udid), `simulator_failed` (it could not be reset, so it was deleted), `pasteboard_down` (this Mac's own pasteboard does not answer: all else was reset, and the simulator is kept, to be reset again before its next lease) or `pool_unreadable`.
         ),
         args=[
           @help.Arg::positional(
@@ -153,7 +153,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Answers the pool as its file holds it: its limit, each simulator, and the leases waiting.
           #|
-          #|It reads the pool's file and changes nothing. Answers `{"limit": 2, "devices": [{"udid": "…", "name": "simhangar iPhone 18 Pro", "runtime": "…", "device_type": "…", "state": "leased", "holder": 4242, "since": null, "idle_for": 600, "dirty": false, "on": []}], "queue": [{"pid": 4300, "since": 1797500000}]}`. A `state` is `booting`, `leased`, `idle` or `off`, or a word a newer simhangar wrote, whose simulator this one leaves alone. `holder` is the process it is leased to; `since`, in seconds since the epoch, when it became idle or was shut down; `dirty`, that its holder died and it is reset before its next lease; `on`, the services its lease turned on.
+          #|It reads the pool's file and changes nothing. Answers `{"limit": 2, "devices": [{"udid": "…", "name": "simhangar iPhone 18 Pro", "runtime": "…", "device_type": "…", "state": "leased", "holder": 4242, "since": null, "idle_for": 600, "dirty": false, "on": []}], "queue": [{"pid": 4300, "since": 1797500000}]}`. A `state` is `booting`, `leased`, `idle` or `off`, or a word a newer simhangar wrote, whose simulator this one leaves alone. `holder` is the process it is leased to; `since`, in seconds since the epoch, when it became idle or was shut down; `dirty`, that it is reset before its next lease, its holder having died or its pasteboard been left unemptied; `on`, the services its lease turned on.
         ),
       )
     Limit =>
@@ -186,7 +186,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Says whether this Mac can run the pool: reads everything, changes nothing.
           #|
-          #|It checks that `xcrun simctl` runs, that an iOS runtime is installed, new enough (18.5) for a trim to outlast a reboot, that the pool's file reads, that each simulator it holds is still listed, and, where `factorium` is on `PATH`, that its resource `simhangar`, as `factorium settings --resource` declares it, has as many slots as the pool's limit (in a factorium worker, refused those settings, it is not checked). Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
+          #|It checks that `xcrun simctl` runs, that an iOS runtime is installed, new enough (18.5) for a trim to outlast a reboot, that the pool's file reads, that each simulator it holds is still listed, that this Mac's own pasteboard answers (read by `pbpaste`, what it holds kept nowhere), and, where `factorium` is on `PATH`, that its resource `simhangar`, as `factorium settings --resource` declares it, has as many slots as the pool's limit (in a factorium worker, refused those settings, it is not checked). Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
         ),
       )
     Reap =>

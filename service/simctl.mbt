@@ -8,6 +8,13 @@ priv suberror Failed {
 }
 
 ///|
+/// Why this Mac's pasteboard does not answer: raised by a reset that did all
+/// else, and left the simulator's pasteboard as it was.
+priv suberror PasteboardDown {
+  PasteboardDown(String)
+}
+
+///|
 /// How many `launchctl` calls run at once in one simulator.
 let lanes : Int32 = 8
 
@@ -325,13 +332,49 @@ async fn restart_springboard(udid : String) -> Unit raise Failed {
 }
 
 ///|
+/// Why this Mac's own pasteboard, which `simctl pbcopy` goes through, does
+/// not answer: none when it does. It reads it, so what the user copied
+/// stays, and `pbpaste` fails only when there is none to read, not when it
+/// is empty.
+async fn pasteboard_down() -> String? raise Failed {
+  let (code, _, err) = run("/bin/sh", ["-c", "pbpaste >/dev/null"])
+  if code == 0 {
+    None
+  } else {
+    Some(
+      "this Mac's pasteboard does not answer: `pbpaste` failed (\{code}) \{err.trim()}"
+      .trim()
+      .to_owned(),
+    )
+  }
+}
+
+///|
+/// Empties the pasteboard of `udid`: none once it is empty, else why this
+/// Mac's pasteboard, not the simulator, kept it from being emptied.
+async fn empty_pasteboard(udid : String) -> String? raise Failed {
+  try {
+    // Its new contents, read on stdin: none.
+    simctl(["pbcopy", udid]) |> ignore
+    None
+  } catch {
+    Failed(why) =>
+      match pasteboard_down() {
+        None => raise Failed(why)
+        down => down
+      }
+  }
+}
+
+///|
 /// Resets `udid` to what a fresh simulator has, but its apps: every
 /// privacy grant revoked, the keychain emptied, the light appearance, the
 /// text size `large`, no increased contrast, no status bar override, no
 /// simulated location, an empty pasteboard, a `testmanagerd` just started
 /// and every service of the trim turned off again; and, when `photos` (the
 /// lease had the photo library's services on, which alone write it), the
-/// photo library of a fresh simulator. Answers the services it turned off.
+/// photo library of a fresh simulator. Answers the services it turned off,
+/// or raises `PasteboardDown` once all but the pasteboard is reset.
 async fn reset(udid : String, photos : Bool) -> Array[String] {
   for
     args in [
@@ -342,11 +385,10 @@ async fn reset(udid : String, photos : Bool) -> Array[String] {
       ["ui", udid, "increase_contrast", "disabled"],
       ["status_bar", udid, "clear"],
       ["location", udid, "clear"],
-      // The pasteboard's new contents, read on stdin: none.
-      ["pbcopy", udid],
     ] {
     simctl(args) |> ignore
   }
+  let left = empty_pasteboard(udid)
   // The simulator's launchd keeps the service in the domain of the host's
   // user.
   let (_, user, _) = run("id", ["-u"])
@@ -360,6 +402,9 @@ async fn reset(udid : String, photos : Bool) -> Array[String] {
   turn_off(udid, off)
   if photos {
     restore_photos(udid)
+  }
+  if left is Some(why) {
+    raise PasteboardDown(why)
   }
   off
 }
