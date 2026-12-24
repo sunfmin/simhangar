@@ -253,10 +253,7 @@ async fn ready(
         boot(udid, boot_within)
       }
       // The dead holder's lease may have changed the photo library.
-      (clean(udid, [], photos=true) |> ignore) catch {
-        PasteboardDown(_) => left = true
-        error => raise error
-      }
+      left = clean(udid, [], photos=true).3 is Some(_)
     }
     WasIdle => ()
   }
@@ -272,12 +269,13 @@ async fn ready(
 ///|
 /// Takes away any system prompt standing in `udid`, uninstalls every app
 /// installed but `keep`, then resets it, its photo library too when
-/// `photos`: the apps uninstalled, those kept and the services turned off.
+/// `photos`: the apps uninstalled, those kept, the services turned off, and
+/// why its pasteboard is left, as `reset` answers it.
 async fn clean(
   udid : String,
   keep : Array[String],
   photos~ : Bool,
-) -> (Array[String], Array[String], Array[String]) {
+) -> (Array[String], Array[String], Array[String], String?) {
   // First: a prompt it ends is recorded as a refusal of the app that asked,
   // which only that app's uninstall, or a reset that names it, clears; and
   // the home screen has the rest of the reset to show in.
@@ -293,8 +291,8 @@ async fn clean(
   for app in kept {
     simctl(["privacy", udid, "reset", "all", app]) |> ignore
   }
-  let off = reset(udid, photos)
-  (uninstalled, kept, off)
+  let (off, left) = reset(udid, photos)
+  (uninstalled, kept, off, left)
 }
 
 ///|
@@ -380,31 +378,12 @@ async fn release(
       "release only the udid `simhangar lease` answered, once; `simhangar status` lists the pool",
     )
   }
-  let idle = if idle < 0 { 0 } else { idle }
-  let to_pool = async fn(dirty : Bool) {
-    locked(async fn(pool) {
-      let pool = pool.release(udid, me, now(), idle, dirty~).unwrap_or(pool)
-      let (pool, _, _) = settle(pool, listing=false)
-      (pool, ())
-    })
-    if idle > 0 {
-      reap_detached(idle + 1) |> ignore
-    }
-  }
   let done = try {
     let photos = @trim.turned_on(["photos"])
       .iter()
       .any(label => on.contains(label))
     Ok(clean(udid, keep, photos~))
   } catch {
-    PasteboardDown(why) => {
-      to_pool(true)
-      return @core.Answer::refuse(
-        PasteboardDown,
-        "\{udid} was reset but for its pasteboard, and is kept, to be reset again before its next lease: \{why}",
-        @core.pasteboard_fix,
-      )
-    }
     Failed(why) => Err(why)
     error => Err("\{error}")
   }
@@ -417,8 +396,24 @@ async fn release(
         "nothing to do: the next lease makes a simulator in its place",
       )
     }
-    Ok((uninstalled, kept, off)) => {
-      to_pool(false)
+    Ok((uninstalled, kept, off, left)) => {
+      let idle = if idle < 0 { 0 } else { idle }
+      let dirty = left is Some(_)
+      locked(async fn(pool) {
+        let pool = pool.release(udid, me, now(), idle, dirty~).unwrap_or(pool)
+        let (pool, _, _) = settle(pool, listing=false)
+        (pool, ())
+      })
+      if idle > 0 {
+        reap_detached(idle + 1) |> ignore
+      }
+      if left is Some(why) {
+        return @core.Answer::refuse(
+          PasteboardDown,
+          "\{udid} was reset but for its pasteboard, and is kept, to be reset again before its next lease: \{why}",
+          @core.pasteboard_fix,
+        )
+      }
       Released(
         released=udid,
         uninstalled=FixedArray::from_array(uninstalled),
