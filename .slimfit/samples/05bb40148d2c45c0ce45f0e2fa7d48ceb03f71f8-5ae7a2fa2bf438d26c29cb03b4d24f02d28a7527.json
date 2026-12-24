@@ -1,0 +1,34 @@
+{
+  "tip": "05bb40148d2c45c0ce45f0e2fa7d48ceb03f71f8",
+  "from": "5ae7a2fa2bf438d26c29cb03b4d24f02d28a7527",
+  "pool": 8,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/simctl.mbt:317:26: replace != with == in restart_springboard [m-e7f367df43d7fbe5]",
+        "outcome": "killed",
+        "at": "23:26"
+      },
+      {
+        "name": "service/simctl.mbt:309:11: replace != with == in restart_springboard [m-9c8d4ba81a7fe4eb]",
+        "outcome": "killed",
+        "at": "15:11"
+      },
+      {
+        "name": "service/simctl.mbt:309:6: replace code != 0 with false in restart_springboard [m-bfc6670d50990e5d]",
+        "outcome": "killed",
+        "at": "15:6"
+      },
+      {
+        "name": "service/simctl.mbt:317:8: replace now != \"0\" && now != before with false in restart_springboard [m-f4200dc04fcc2c7d]",
+        "outcome": "killed",
+        "at": "23:8"
+      },
+      {
+        "name": "service/simctl.mbt:315:51: replace * with / in restart_springboard [m-7de4b5078de93840]",
+        "outcome": "killed",
+        "at": "21:51"
+      }
+    ]
+  }
+}
