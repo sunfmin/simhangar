@@ -32,3 +32,5 @@ tide-xcode's 204 on iOS 27.2: iPhone 281 MB and 44 lines, iPad 301 MB and 80 lin
 A lease that creates is most of its time in the first boot's one-time work; one from a simulator shut down is a trimmed boot and a reset. So the pool keeps released simulators booted for ten minutes, and shut down, not deleted, after.
 
 A release that restarts SpringBoard (ADR 0002) takes 3.2 to 4.4 s more, most of it SpringBoard's start. Measured 2026-12-24 on iOS 27.3, the two releases by turns on one simulator, a prompt up at each: iPhone 1.9 and 2.2 s before, 6.3 and 5.6 s after; iPad 2.0 and 2.2 s before, 6.2 and 5.4 s after. A release within 10 s of the last, by either, takes about 5 s longer: launchd starts `testmanagerd` at most once in 10 s.
+
+A release that empties the log (ADR 0005) takes about 2.4 s more, the restart of logd. Measured 2026-12-25 on an iPhone, iOS 27.3, the two releases by turns on two simulators at a load of 40 to 55, `simctl pbcopy` left out of both (the Mac's pasteboard service was down): 5.7, 5.8, 7.1 and 8.9 s before, 7.8, 8.2, 9.3 and 9.7 s after.

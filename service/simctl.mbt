@@ -349,9 +349,9 @@ async fn pasteboard_down() -> String? raise Failed {
 /// simulated location, an empty pasteboard, a `testmanagerd` just started
 /// and every service of the trim turned off again; and, when `photos` (the
 /// lease had the photo library's services on, which alone write it), the
-/// photo library of a fresh simulator. Answers the services it turned off,
-/// and why the pasteboard alone is left as it was, when this Mac's own, not
-/// the simulator, kept it from being emptied.
+/// photo library of a fresh simulator; and, last, an empty log. Answers the
+/// services it turned off, and why the pasteboard alone is left as it was,
+/// when this Mac's own, not the simulator, kept it from being emptied.
 async fn reset(udid : String, photos : Bool) -> (Array[String], String?) {
   for
     args in [
@@ -392,7 +392,66 @@ async fn reset(udid : String, photos : Bool) -> (Array[String], String?) {
   if photos {
     restore_photos(udid)
   }
+  // Last: what the reset itself ended has logged by then.
+  empty_log(udid)
   (off, left)
+}
+
+///|
+/// The service that keeps the simulator's log, and alone writes its store.
+let logd : String = "com.apple.logd"
+
+///|
+/// How long, in seconds, logd may take to make its new store.
+let log_within : Int32 = 60
+
+///|
+/// Empties the log of the booted `udid`: its store moved aside, logd
+/// restarted, which makes a new one, and the old one deleted. What the logd
+/// that ends still writes goes to the store it holds open, the old one.
+/// Never by SIGKILL: launchd shuts the simulator down at the second in a row
+/// (ADR 0005).
+async fn empty_log(udid : String) -> Unit {
+  let data = simctl(["getenv", udid, "HOME"]).trim()
+  let store = "\{data}/var/db/diagnostics"
+  // One moved aside is there already when a reset was killed halfway.
+  shell(
+    "the log of \{udid} could not be moved aside",
+    "rm -rf \"$1.old\"; [ ! -e \"$1\" ] || mv \"$1\" \"$1.old\"",
+    [store],
+  )
+  let (code, said) = launchctl(udid, ["kickstart", "-k", "system/\{logd}"])
+  if code != 0 {
+    raise Failed(
+      "`launchctl kickstart -k system/\{logd}` failed in \{udid} (\{code}): \{said.trim()}",
+    )
+  }
+  let start = now_ms()
+  while !@fs.exists("\{store}/version.plist") {
+    if now_ms() - start >= log_within.to_int64() * 1000 {
+      raise Failed(
+        "\{logd} made no new store in \{udid} within \{log_within}s of its restart",
+      )
+    }
+    @async.sleep(50)
+  }
+  shell("the old log of \{udid} could not be deleted", "rm -rf \"$1.old\"", [
+    store,
+  ])
+}
+
+///|
+/// Runs `script` in `/bin/sh` with `args` as its `$1` and on, stopping at
+/// its first failure, which raises `failure` and what it said.
+async fn shell(
+  failure : String,
+  script : String,
+  args : Array[String],
+) -> Unit raise Failed {
+  let (code, _, err) = run("/bin/sh", ["-ec", script, "sh"] + args)
+  if code != 0 {
+    raise Failed("\{failure} (\{code}): \{err.trim()}")
+  }
 }
 
 ///|
@@ -405,16 +464,9 @@ async fn restore_photos(udid : String) -> Unit raise Failed {
   let root = simctl(["getenv", udid, "SIMULATOR_ROOT"]).trim()
   // Copied beside it and renamed over it: a kill leaves the old library or
   // the fresh one.
-  let (code, _, err) = run("/bin/sh", [
-    "-c",
-    "set -e; fresh=\"$1/../SampleContent/Media\"; media=\"$2/Media\"; [ -d \"$fresh\" ] || { echo \"the runtime holds no $fresh\" >&2; exit 1; }; rm -rf \"$media.new\" \"$media.old\"; cp -R -p \"$fresh\" \"$media.new\"; if [ -e \"$media\" ]; then mv \"$media\" \"$media.old\"; fi; mv \"$media.new\" \"$media\"; rm -rf \"$media.old\"",
-    "sh",
-    root.to_owned(),
-    data.to_owned(),
-  ])
-  if code != 0 {
-    raise Failed(
-      "the photo library of \{udid} could not be restored (\{code}): \{err.trim()}",
-    )
-  }
+  shell(
+    "the photo library of \{udid} could not be restored",
+    "fresh=\"$1/../SampleContent/Media\"; media=\"$2/Media\"; [ -d \"$fresh\" ] || { echo \"the runtime holds no $fresh\" >&2; exit 1; }; rm -rf \"$media.new\" \"$media.old\"; cp -R -p \"$fresh\" \"$media.new\"; if [ -e \"$media\" ]; then mv \"$media\" \"$media.old\"; fi; mv \"$media.new\" \"$media\"; rm -rf \"$media.old\"",
+    [root.to_owned(), data.to_owned()],
+  )
 }

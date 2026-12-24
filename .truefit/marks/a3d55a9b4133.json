@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It ends every process of the simulator, though, and a boot can run out of its time on a loaded host.",
+  "source": "docs/adr/0005-a-release-empties-the-log.md:15"
+}

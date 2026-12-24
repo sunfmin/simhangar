@@ -22,6 +22,7 @@ An agent that works with the tool is sent to its help by [the skill](skills/simh
 - `tests/standins/xcrun`: the stand-in of `xcrun simctl` the binary's tests run against, under a truefit contract (`truefit.toml`).
 - `tests/standins/pbpaste`: the stand-in of the Mac's pasteboard, under one too.
 - `scripts/prompt.sh`: checks on a real simulator that a system prompt left standing is gone at the next lease (ADR 0002).
+- `scripts/log.sh`: checks on a real simulator that no text one lease logged is in the next one's log (ADR 0005).
 - `scripts/measure.sh`: measures a trimmed simulator and the pool's timings (ADR 0003).
 
 ## Develop
