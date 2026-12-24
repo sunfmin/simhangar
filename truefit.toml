@@ -184,7 +184,7 @@ why_forever = true
 
 [[promise]]
 name = "no-log-left"
-source = "docs/adr/0004-a-release-empties-the-log.md"
+source = "docs/adr/0005-a-release-empties-the-log.md"
 says = "so no text one lease logged reaches the next"
 check = [
   "test the log of a lease is gone at the next, its holder released or dead",

@@ -380,7 +380,7 @@ let log_within : Int32 = 60
 /// restarted, which makes a new one, and the old one deleted. What the logd
 /// that ends still writes goes to the store it holds open, the old one.
 /// Never by SIGKILL: launchd shuts the simulator down at the second in a row
-/// (ADR 0004).
+/// (ADR 0005).
 async fn empty_log(udid : String) -> Unit {
   let data = simctl(["getenv", udid, "HOME"]).trim()
   let store = "\{data}/var/db/diagnostics"
