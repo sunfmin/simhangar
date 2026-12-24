@@ -1,7 +1,7 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 4106,
+      "prod_lines": 4108,
       "test_lines": 2308,
       "tests": 93,
       "failures": 0,
@@ -49,14 +49,6 @@
   "kept_spans": [
     {
       "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 259,
-      "end": 337,
-      "hash": "e4c0d213104a4ed2",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt (--version, --help, an unknown command refused with exit 2, every command's request and answer): the binary's main, finish and exit, which coverage does not record in the process that spawns it"
-    },
-    {
-      "suite": "moonbit",
       "file": "output/output.mbt",
       "start": 11,
       "end": 36,
@@ -81,7 +73,7 @@
   "measured": {
     "moonbit": {
       "uncovered_lines": 472,
-      "test_seconds": 15.19
+      "test_seconds": 15.951
     }
   }
 }

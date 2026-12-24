@@ -1,0 +1,7 @@
+{
+  "tree": "84a332264723bbd1e84dc40c551c01b0e83a8cad+d1fba762150c532c",
+  "picker": "grok:01a2a995-2429-73e0-9bc3-d80c6253f975:grok-4.7-build",
+  "author": "claude-code:d6401a88-31bc-58d0-8c80-025109c41121:opus",
+  "none": "The diff only rewrites help prose inside a string literal and adds no comparison, guard, or return a test could miss, and slimfit lists no candidate.",
+  "added_lines": 3
+}
