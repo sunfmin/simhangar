@@ -534,10 +534,12 @@ async test "a release whose photo library cannot be restored is refused, and the
       "photos",
     ])
     let udid = text(leased, "udid")
-    // The fresh library cannot be copied beside the old one.
-    let data = "\{dir}/xcrun/devices/\{udid}/data"
-    chmod("555", data)
-    defer @async.protect_from_cancel(() => chmod("755", data))
+    // The fresh library cannot be copied. A file no one reads, not a
+    // directory no one writes: this test killed here, a sweep still removes it.
+    chmod(
+      "000",
+      "\{dir}/xcrun/runtime/SampleContent/Media/DCIM/100APPLE/IMG_0001.JPG",
+    )
     let (code, refused, _) = answer_in(exe, dir, ["release", udid])
     assert_eq(code, 5)
     assert_eq(text(at(refused, "faults") |> first, "code"), "simulator_failed")
