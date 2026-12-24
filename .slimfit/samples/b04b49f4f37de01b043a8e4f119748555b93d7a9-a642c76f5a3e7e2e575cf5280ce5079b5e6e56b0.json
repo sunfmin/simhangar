@@ -1,0 +1,34 @@
+{
+  "tip": "b04b49f4f37de01b043a8e4f119748555b93d7a9",
+  "from": "a642c76f5a3e7e2e575cf5280ce5079b5e6e56b0",
+  "pool": 7,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/simctl.mbt:424:6: replace code != 0 with false in empty_log [m-6411da380c5b8bc3]",
+        "outcome": "killed",
+        "at": "11:6"
+      },
+      {
+        "name": "service/simctl.mbt:431:8: replace now_ms() - start >= log_within.to_int64() * 1000 with true in empty_log [m-0fcdf75ccd0f0008]",
+        "outcome": "survived",
+        "at": "18:8"
+      },
+      {
+        "name": "service/simctl.mbt:424:11: replace != with == in empty_log [m-0ad7406f2669a3e5]",
+        "outcome": "killed",
+        "at": "11:11"
+      },
+      {
+        "name": "service/simctl.mbt:452:11: replace != with == in shell [m-6aad874fc0ccea4d]",
+        "outcome": "killed",
+        "at": "7:11"
+      },
+      {
+        "name": "service/simctl.mbt:452:6: replace code != 0 with true in shell [m-09e26a9cc0b2c55c]",
+        "outcome": "killed",
+        "at": "7:6"
+      }
+    ]
+  }
+}

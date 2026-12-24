@@ -1,0 +1,68 @@
+{
+  "tree": "b04b49f4f37de01b043a8e4f119748555b93d7a9+729528a0c329a921",
+  "picker": "grok:01a2a936-f0a3-7e13-baee-285fcf06662a:grok-4.7-build",
+  "author": "claude-code:65e1252d-f902-5456-bcfb-e9cc1a1b0a90:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/simctl.mbt:449:8: replace now_ms() - start >= within.to_int64() * 1000 with false in until [m-306429331213d13a]",
+        "why": "Kickstart's stand-in writes version.plist before until polls, so the wait loop never runs and a timeout forced off still passes every log reset.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/simctl.mbt:449:25: replace >= with < in until [m-65b757171dcd43e2]",
+        "why": "The new store is already there on the first ready check, so this deadline comparison never executes and the flipped operator stays unseen.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/simctl.mbt:449:17: replace - with + in until [m-37b1b6bf585ec729]",
+        "why": "Elapsed time is computed only inside that same unentered loop, so adding the timestamps instead of subtracting them never comes up.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/simctl.mbt:449:46: replace * with / in until [m-680de83bf2a24b68]",
+        "why": "The seconds-to-milliseconds scale sits in the skipped timeout check, so dividing the bound still leaves the instant stand-in green.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/simctl.mbt:465:6: replace code != 0 with false in shell [m-07bbfab0faa16e5d]",
+        "why": "The log move, the old-store delete, and the photo restore all exit 0 in this suite, so a shell that ignores a bad status never trips a test.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/simctl.mbt:431:17: replace - with + in empty_log [m-5c7e69ea9804626b]",
+        "why": "Those tests return from kickstart with the store already on disk, so summing now_ms and start is never judged against the 60s bound.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "service/simctl.mbt:431:25: replace >= with < in empty_log [m-466fbaeab65b1dae]",
+        "why": "Release and the dead-holder lease both see the new store immediately, so the bound is never compared and the inverted comparison still passes.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "service/simctl.mbt:431:50: replace * with / in empty_log [m-db9b224b661661aa]",
+        "why": "log_within is scaled to milliseconds there, and with the store already present a window of zero is never applied.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "service/simctl.mbt:431:8: replace now_ms() - start >= log_within.to_int64() * 1000 with false in empty_log [m-54f17f6cff7f15cd]",
+        "why": "Kickstart's stand-in writes version.plist before the wait, so the loop body never runs and a deadline that cannot fire still passes both log resets.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 55
+}
