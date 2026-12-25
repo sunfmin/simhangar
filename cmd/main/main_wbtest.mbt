@@ -968,6 +968,8 @@ async test "the limit is read, set with the line that undoes it, and refused out
   let exe = binary()
   @scratch.with_dir("limit", async fn(dir) {
     assert_eq(answer_in(exe, dir, ["limit"]).1, { "limit": 2 })
+    // The scripts that parse an answer pass `--json`, or do not yet.
+    assert_eq(answer_in(exe, dir, ["limit", "--json"]).1, { "limit": 2 })
     assert_eq(answer_in(exe, dir, ["limit", "3", "--dry-run"]).1, {
       "limit": 3,
       "changed": true,

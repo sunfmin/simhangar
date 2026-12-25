@@ -102,6 +102,22 @@
       "end": 61,
       "hash": "dc4ea458e7c12d0e",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'a released simulator is shut down once idle past its time, by a reaper that stands in `/`' gives the release a relative XDG_DATA_HOME, PATH and binary and asserts the reaper stands in `/` and settles the same pool; it changes the process's environment and starts a detached process, so a fast in-process test could only run it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 11,
+      "end": 35,
+      "hash": "7949349a5b1239d4",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt ('--help answers the manual's index' asserts markdown's bytes, 'doctor answers its findings, exit 0' and 'a command there is not is refused' read answer's one JSON line): stdout bytes of the binary, unseen in the test's process; words, which simhangar does not call while it answers JSON alone, is tide-cli's skeleton API, kept as the skeleton writes it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "start": 148,
+      "end": 178,
+      "hash": "9c241059a16e8a56",
+      "reason": "tide-cli's skeleton API, kept as the skeleton writes it: Help::json says whether a run answers JSON or words, which simhangar, answering JSON alone, does not ask yet; the lines beside it are Help::parse's, whose refusals 'a command there is not is refused: usage, exit 2' asserts through the built program"
     }
   ],
   "kept_levels": [

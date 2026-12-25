@@ -1,4 +1,4 @@
-// tide-cli skeleton 45, db42db3c2c4fe82b: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 53, 96605629fb289daf: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// A tool's command, its help written on its own type: the enum of a tool's
@@ -176,6 +176,7 @@ struct CommandHelp {
   text : String
   args : Array[Arg]
   stream : Bool
+  json : Bool
   request : Bool
 }
 
@@ -184,6 +185,8 @@ struct CommandHelp {
 /// `text` Markdown written as a page of its own: its first line is its line
 /// in the index, its sections `##` headings. A `stream` prints one JSON
 /// event per line, then its answer as the last line; its page says so. A
+/// `json` command's answer is for a program, such as a store's export:
+/// like a stream's, JSON with or without `--json` ([Help::json]). A
 /// command not a `request` is the binary's own, such as `help`: no
 /// variant of the `Request` ([Help::request_source]).
 pub fn CommandHelp::new(
@@ -192,9 +195,10 @@ pub fn CommandHelp::new(
   text~ : String,
   args~ : Array[Arg] = [],
   stream~ : Bool = false,
+  json~ : Bool = false,
   request~ : Bool = true,
 ) -> CommandHelp {
-  { name, group, text, args, stream, request, }
+  { name, group, text, args, stream, json, request, }
 }
 
 ///|
@@ -260,6 +264,7 @@ struct Help[C] {
   tables : Array[(String, String)]
   codes : Array[(String, String)]
   constants : Array[(String, String)]
+  by_hand : Bool
 }
 
 ///|
@@ -276,23 +281,62 @@ let topic_level : Int32 = 3
 
 ///|
 /// The manual of the tool `name`: its own `text`, its arguments, which reach
-/// every command, and `commands`, each answering its help.
+/// every command, and `commands`, each answering its help. The library's
+/// shared flag `--json` is among the arguments, never declared by hand
+/// ([check] refuses one that is): [Help::json] reads it.
 pub fn[C : Command] Help::new(
   name : String,
   text~ : String,
   args~ : Array[Arg] = [],
   commands~ : Array[C],
 ) -> Help[C] {
+  let commands = commands.map(command => (command, command.help()))
+  let pages = commands.map(command => command.1)
+  let by_hand = by_hand(args, pages)
   {
     name,
     text,
-    args,
-    commands: commands.map(command => (command, command.help())),
+    args: if by_hand {
+      args
+    } else {
+      [..args, json_flag(pages)]
+    },
+    commands,
     topics: [],
     tables: [],
     codes: [],
     constants: [],
+    by_hand,
   }
+}
+
+///|
+/// The shared flag's name: `--json`.
+let json : String = "json"
+
+///|
+/// The shared flag `--json` of a tool with `commands`, naming those that
+/// answer JSON with or without it.
+fn json_flag(commands : Array[CommandHelp]) -> Arg {
+  let always = commands.filter(c => c.stream || c.json).map(c => c.name)
+  let help = "Answer the command's one JSON object, for a program to parse, in place of words."
+  Arg::flag(
+    json,
+    help=if always.is_empty() {
+      help
+    } else {
+      "\{help} These answer JSON with or without it: \{joined(always)}."
+    },
+  )
+}
+
+///|
+/// Whether the tool declares an argument `--json` of its own, for all its
+/// commands or one: the shared flag then stays out of its way, and [check]
+/// refuses it.
+fn by_hand(args : Array[Arg], commands : Array[CommandHelp]) -> Bool {
+  let own = (args : Array[Arg]) => args.iter().any(arg => arg.name == json)
+  own(args) || commands.iter().any(command => own(command.args))
 }
 
 ///|
@@ -727,9 +771,15 @@ pub fn[C] Help::paths(
 /// command, refusal code and topic has help, every command a group, every
 /// placeholder and every `help:` link names something registered, no two
 /// topics share a name, none is named `all`, and every topic opens with a
-/// sentence, its line in the index. Fails naming every fault at once.
+/// sentence, its line in the index, and `--json` is declared by none.
+/// Fails naming every fault at once.
 pub fn[C] check(help : Help[C]) -> Unit raise Faults {
   let faults = []
+  if help.by_hand {
+    faults.push(
+      "`--json` of `\{help.name}` is declared by hand: it is the help library's shared flag, so remove the declaration and read it with `Help::json`",
+    )
+  }
   let _ = help.whole(faults)
   for command in help.commands {
     let command = command.1
