@@ -70,6 +70,14 @@
       "end": 434,
       "hash": "921db989d1363980",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'a lease creates a simulator that boots trimmed, and a release keeps it idle', 'a simulator that does not boot is deleted, and the lease refused', 'a boot slower than --boot-within deletes the simulator, and the lease is refused', the tests of photos, of the system prompt, of the log and of the pasteboard assert the simulator's state and the refusals these lines decide; every function spawns xcrun or a shell, so a fast in-process test could only run it. No test reaches disabled's wait while launchd tears a domain down, nor SpringBoard's deadline"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/file.mbt",
+      "start": 74,
+      "end": 164,
+      "hash": "5c7b263932b73a3d",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'the limit is read, set with the line that undoes it, and refused out of bounds' (locked writes the pool, read_pool reads it back), 'a pool with no file is reaped empty and left without one, and a broken file is refused' (read_pool's two ends), 'a released simulator is shut down once idle past its time, by a reaper that stands in `/`' and 'at a limit of one a second lease waits, and has the simulator once its holder is killed' (settle); it holds the pool's file under its lock and drives simctl, so a fast in-process test could only run it. Which simulators settle deletes is core's, asserted in core/pool_test.mbt"
     }
   ],
   "kept_levels": [
