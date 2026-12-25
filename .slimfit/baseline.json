@@ -54,6 +54,14 @@
       "end": 36,
       "hash": "afe3336214b3eeaf",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt ('--help answers the manual's index' asserts markdown's bytes, 'doctor answers its findings, exit 0' and 'a command there is not is refused' read answer's one JSON line): stdout bytes of the binary, unseen in the test's process; refuse, which no simhangar path calls yet, is tide-cli's skeleton API, kept as the skeleton writes it, and exits the process, so a fast in-process test could not run it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 13,
+      "end": 517,
+      "hash": "7083529a0a97b3b0",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: the lease, release, photos, prompt, log and pasteboard tests (lease, take, ready, clean, put_back, discard), 'the limit is read, set with the line that undoes it, and refused out of bounds', 'a pool with no file is reaped empty and left without one, and a broken file is refused', 'doctor reads the resource factorium declares, not its queue'; it is the effect layer behind the one function handle, whose decisions are core's and trim's, so a fast in-process test could only run it. No test reaches a simulator that leaves the pool while its lease boots, nor factorium_slots' unread answers (Unknown, whose finding core/doctor_test.mbt asserts)"
     }
   ],
   "kept_levels": [
