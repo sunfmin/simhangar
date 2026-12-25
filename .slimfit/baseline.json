@@ -78,6 +78,14 @@
       "end": 164,
       "hash": "5c7b263932b73a3d",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'the limit is read, set with the line that undoes it, and refused out of bounds' (locked writes the pool, read_pool reads it back), 'a pool with no file is reaped empty and left without one, and a broken file is refused' (read_pool's two ends), 'a released simulator is shut down once idle past its time, by a reaper that stands in `/`' and 'at a limit of one a second lease waits, and has the simulator once its holder is killed' (settle); it holds the pool's file under its lock and drives simctl, so a fast in-process test could only run it. Which simulators settle deletes is core's, asserted in core/pool_test.mbt"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 261,
+      "end": 339,
+      "hash": "e4c0d213104a4ed2",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: '--version names the binary and its stamped version', '--help answers the manual's index', 'a command there is not is refused: usage, exit 2' and every test of a command's answer and exit code (main, request, finish, exit, value); it prints on stdout and exits the process, so a fast in-process test could only run it. No test runs the `help` command itself, which prints the manual's index or topic; 'the manual is whole' checks those"
     }
   ],
   "kept_levels": [
