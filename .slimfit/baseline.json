@@ -44,6 +44,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "deep enough: private to service, whose one interface is handle; locked hides the lock, the read, the compare and the whole write behind one call that every command changes the pool through, read_pool its faults, reap_detached the paths it must make absolute, and settle carries out what the pure core's Pool::settle decides, for lease, release and reap alike; its churn was the reaper's own fixes (its working directory) and the runtime rule, each held in one function"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/simctl.mbt",
+      "prod_lines": 331,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "deep enough: private to service, whose one interface is handle; it alone builds xcrun simctl's and launchctl's command lines but for the two calls of service.mbt's clean, and hides behind boot, reset, start_photos, restart_springboard and empty_log the orderings, waits and failure codes measured on real simulators (ADRs 0001, 0002, 0004, 0005), which lease, release and reap would otherwise each hold; what it decides of an answer is already pure in core and trim. Its churn was features each added in one place (photos, the system prompt, the Mac's pasteboard, the log), none a rewrite of its interface"
     }
   ],
   "kept_spans": [
