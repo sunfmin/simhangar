@@ -86,6 +86,14 @@
       "end": 339,
       "hash": "e4c0d213104a4ed2",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: '--version names the binary and its stamped version', '--help answers the manual's index', 'a command there is not is refused: usage, exit 2' and every test of a command's answer and exit code (main, request, finish, exit, value); it prints on stdout and exits the process, so a fast in-process test could only run it. No test runs the `help` command itself, which prints the manual's index or topic; 'the manual is whole' checks those"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/file.mbt",
+      "start": 31,
+      "end": 61,
+      "hash": "dc4ea458e7c12d0e",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'a released simulator is shut down once idle past its time, by a reaper that stands in `/`' gives the release a relative XDG_DATA_HOME, PATH and binary and asserts the reaper stands in `/` and settles the same pool; it changes the process's environment and starts a detached process, so a fast in-process test could only run it"
     }
   ],
   "kept_levels": [
