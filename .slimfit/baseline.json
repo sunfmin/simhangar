@@ -44,6 +44,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "deep enough: private to service, whose one interface is handle; locked hides the lock, the read, the compare and the whole write behind one call that every command changes the pool through, read_pool its faults, reap_detached the paths it must make absolute, and settle carries out what the pure core's Pool::settle decides, for lease, release and reap alike; its churn was the reaper's own fixes (its working directory) and the runtime rule, each held in one function"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/simctl.mbt",
+      "prod_lines": 331,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "deep enough: private to service, whose one interface is handle; it alone builds xcrun simctl's and launchctl's command lines but for the two calls of service.mbt's clean, and hides behind boot, reset, start_photos, restart_springboard and empty_log the orderings, waits and failure codes measured on real simulators (ADRs 0001, 0002, 0004, 0005), which lease, release and reap would otherwise each hold; what it decides of an answer is already pure in core and trim. Its churn was features each added in one place (photos, the system prompt, the Mac's pasteboard, the log), none a rewrite of its interface"
     }
   ],
   "kept_spans": [
@@ -54,6 +62,62 @@
       "end": 36,
       "hash": "afe3336214b3eeaf",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt ('--help answers the manual's index' asserts markdown's bytes, 'doctor answers its findings, exit 0' and 'a command there is not is refused' read answer's one JSON line): stdout bytes of the binary, unseen in the test's process; refuse, which no simhangar path calls yet, is tide-cli's skeleton API, kept as the skeleton writes it, and exits the process, so a fast in-process test could not run it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 13,
+      "end": 517,
+      "hash": "7083529a0a97b3b0",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: the lease, release, photos, prompt, log and pasteboard tests (lease, take, ready, clean, put_back, discard), 'the limit is read, set with the line that undoes it, and refused out of bounds', 'a pool with no file is reaped empty and left without one, and a broken file is refused', 'doctor reads the resource factorium declares, not its queue'; it is the effect layer behind the one function handle, whose decisions are core's and trim's, so a fast in-process test could only run it. No test reaches a simulator that leaves the pool while its lease boots, nor factorium_slots' unread answers (Unknown, whose finding core/doctor_test.mbt asserts)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/simctl.mbt",
+      "start": 20,
+      "end": 434,
+      "hash": "921db989d1363980",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'a lease creates a simulator that boots trimmed, and a release keeps it idle', 'a simulator that does not boot is deleted, and the lease refused', 'a boot slower than --boot-within deletes the simulator, and the lease is refused', the tests of photos, of the system prompt, of the log and of the pasteboard assert the simulator's state and the refusals these lines decide; every function spawns xcrun or a shell, so a fast in-process test could only run it. No test reaches disabled's wait while launchd tears a domain down, nor SpringBoard's deadline"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/file.mbt",
+      "start": 74,
+      "end": 164,
+      "hash": "5c7b263932b73a3d",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'the limit is read, set with the line that undoes it, and refused out of bounds' (locked writes the pool, read_pool reads it back), 'a pool with no file is reaped empty and left without one, and a broken file is refused' (read_pool's two ends), 'a released simulator is shut down once idle past its time, by a reaper that stands in `/`' and 'at a limit of one a second lease waits, and has the simulator once its holder is killed' (settle); it holds the pool's file under its lock and drives simctl, so a fast in-process test could only run it. Which simulators settle deletes is core's, asserted in core/pool_test.mbt"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 261,
+      "end": 339,
+      "hash": "e4c0d213104a4ed2",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: '--version names the binary and its stamped version', '--help answers the manual's index', 'a command there is not is refused: usage, exit 2' and every test of a command's answer and exit code (main, request, finish, exit, value); it prints on stdout and exits the process, so a fast in-process test could only run it. No test runs the `help` command itself, which prints the manual's index or topic; 'the manual is whole' checks those"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/file.mbt",
+      "start": 31,
+      "end": 61,
+      "hash": "dc4ea458e7c12d0e",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt against tests/standins: 'a released simulator is shut down once idle past its time, by a reaper that stands in `/`' gives the release a relative XDG_DATA_HOME, PATH and binary and asserts the reaper stands in `/` and settles the same pool; it changes the process's environment and starts a detached process, so a fast in-process test could only run it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 11,
+      "end": 35,
+      "hash": "7949349a5b1239d4",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt ('--help answers the manual's index' asserts markdown's bytes, 'doctor answers its findings, exit 0' and 'a command there is not is refused' read answer's one JSON line): stdout bytes of the binary, unseen in the test's process; words, which simhangar does not call while it answers JSON alone, is tide-cli's skeleton API, kept as the skeleton writes it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "start": 148,
+      "end": 178,
+      "hash": "9c241059a16e8a56",
+      "reason": "tide-cli's skeleton API, kept as the skeleton writes it: Help::json says whether a run answers JSON or words, which simhangar, answering JSON alone, does not ask yet; the lines beside it are Help::parse's, whose refusals 'a command there is not is refused: usage, exit 2' asserts through the built program"
     }
   ],
   "kept_levels": [

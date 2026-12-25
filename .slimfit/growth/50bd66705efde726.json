@@ -1,0 +1,9 @@
+{
+  "tree": "aeafa219c898de21e78019c7a6a6295cd3d6f7ef+d1fba762150c532c",
+  "lines": 126,
+  "serves": "simhangar#29",
+  "considered": "leaving out core/words.mbt, help/words.mbt and Help::json, which simhangar does not call while it answers JSON alone: tide-cli's skeleton writes them, and its doctor finds drift without them; output's refuse is deleted by the same upgrade",
+  "reviewer": "grok:01a2adeb-26b3-7732-bf84-b6ca54e598c5:grok-4.7-build",
+  "author": "claude-code:8c8fcb38-7753-5faa-9bd3-fdda00f2f3bd:opus",
+  "as_is": "The net lines are the skeleton 53 behaviors, each already reusing what is there: Help::new injects one shared --json flag (json_flag, by_hand, check), Help::json reads that same argv through parse_outcome and command_named, help/words.mbt is the total JSON rendering that Answer::words delegates to except the empty-doctor sentence, output.words is the stdout entry beside answer and markdown after refuse is removed, release.sh's awaits_runner and no_room are the exit-75 path beside lacked_runner, moon-path's _tm_rename is the Windows retry, and scratch-left's open_dirs is what lets rm remove an unwritable directory."
+}

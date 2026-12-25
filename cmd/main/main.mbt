@@ -238,12 +238,12 @@ fn manual() -> @help.Help[Command] {
       #|It needs Xcode and an iOS runtime (`xcodebuild -downloadPlatform iOS`), nothing else. Run `simhangar doctor` first on a new host, and `simhangar <command> --help` before a command's first run. A script leases and releases so:
       #|
       #|```sh
-      #|udid=$(simhangar lease --needs push | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
+      #|udid=$(simhangar lease --json --needs push | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
       #|trap 'simhangar release "$udid" >/dev/null' EXIT
       #|xcrun simctl install "$udid" MyApp.app
       #|```
       #|
-      #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
+      #|Every command answers one JSON object on stdout, with `--json` or without: none answers in words yet, so a script that parses an answer passes `--json`. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
       #|{table:refusal}
     ),
