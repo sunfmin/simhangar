@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 4108,
-      "test_lines": 2308,
-      "tests": 93,
+      "prod_lines": 4234,
+      "test_lines": 2368,
+      "tests": 98,
       "failures": 0,
       "test_seconds": 0.971,
-      "covered_lines": 999,
+      "covered_lines": 1058,
       "uncovered_lines": 160
     }
   },
@@ -57,14 +57,6 @@
   "kept_spans": [
     {
       "suite": "moonbit",
-      "file": "output/output.mbt",
-      "start": 11,
-      "end": 36,
-      "hash": "afe3336214b3eeaf",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt ('--help answers the manual's index' asserts markdown's bytes, 'doctor answers its findings, exit 0' and 'a command there is not is refused' read answer's one JSON line): stdout bytes of the binary, unseen in the test's process; refuse, which no simhangar path calls yet, is tide-cli's skeleton API, kept as the skeleton writes it, and exits the process, so a fast in-process test could not run it"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/service.mbt",
       "start": 13,
       "end": 517,
@@ -110,14 +102,6 @@
       "end": 35,
       "hash": "7949349a5b1239d4",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt ('--help answers the manual's index' asserts markdown's bytes, 'doctor answers its findings, exit 0' and 'a command there is not is refused' read answer's one JSON line): stdout bytes of the binary, unseen in the test's process; words, which simhangar does not call while it answers JSON alone, is tide-cli's skeleton API, kept as the skeleton writes it"
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/parse.mbt",
-      "start": 148,
-      "end": 178,
-      "hash": "9c241059a16e8a56",
-      "reason": "tide-cli's skeleton API, kept as the skeleton writes it: Help::json says whether a run answers JSON or words, which simhangar, answering JSON alone, does not ask yet; the lines beside it are Help::parse's, whose refusals 'a command there is not is refused: usage, exit 2' asserts through the built program"
     }
   ],
   "kept_levels": [
@@ -136,8 +120,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 472,
-      "test_seconds": 15.951
+      "uncovered_lines": 477,
+      "test_seconds": 12.273
     }
   }
 }

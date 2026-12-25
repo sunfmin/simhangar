@@ -1,0 +1,40 @@
+{
+  "tree": "4f8d3834525be7d151550aa6caaca90fb1dd978e+0e93c8356d183c68",
+  "picker": "grok:01a2adf0-4cfc-7b33-82ce-49afb15b0616:grok-4.7-build",
+  "author": "claude-code:2e926118-930a-5a07-9f4d-4dc7bdffd7ec:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "help/parse.mbt:175:9: replace || with && in Help::json [m-b8cdda1489f6a3c9]",
+        "why": "The suite never calls Help::json and the binary answers JSON without it, so the asked-or-always disjunction can become a conjunction with every test still green.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/parse.mbt:178:28: replace == with != in Help::json [m-4d5246619170a222]",
+        "why": "Command-name equality inside Help::json is unread by any test, so inverting it leaves the suite green.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/words.mbt:23:44: replace && with || in refusal [m-9b43f253639cc27b]",
+        "why": "The usage fixture is only error and faults, which satisfies either operator, and the doctor fixture is a findings object, which satisfies both sides as false, so the printed lines stay the same.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "help/words.mbt:63:6: replace line == \"\" with false in indented [m-41b5773f507d0bfe]",
+        "why": "The word fixtures indent only non-empty lines, so an empty-line check fixed false leaves those lines the same.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:778:6: replace help.by_hand with false in check [m-98b3983f83dac808]",
+        "why": "Every manual the suite checks has by_hand false, so the hand-declared --json fault stays off the path check actually runs.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 135
+}

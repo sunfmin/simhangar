@@ -456,3 +456,63 @@ test "two fields of one key are a fault only where one verb takes both" {
   // One verb's field apart from the other's: the manual is whole.
   assert_eq(made_faults(twice(["add"], ["list"])), [])
 }
+
+///|
+/// A tool `t` of three commands: `feed` streams, `export` answers a
+/// program, `make` answers a person unless `--json` is given.
+fn answering() -> @help.Help[Made] {
+  let made = (name : String, stream : Bool, json : Bool) => {
+    Made(
+      @help.CommandHelp::new(
+        name,
+        group="Run by the agent",
+        text="Makes one.",
+        stream~,
+        json~,
+      ),
+    )
+  }
+  @help.Help::new("t", text="Does things.", commands=[
+    made("feed", true, false),
+    made("export", false, true),
+    made("make", false, false),
+  ])
+}
+
+///|
+test "json: asked with `--json`, or of a command that answers a program anyway, refused or not" {
+  for
+    case in [
+      (["make"], false),
+      (["make", "--json"], true),
+      (["feed"], true),
+      (["export"], true),
+      (["make", "--nosuch"], false),
+      (["make", "--nosuch", "--json"], true),
+      (["feed", "--nosuch"], true),
+    ] {
+    let (argv, json) = case
+    assert_eq(answering().json(argv), json, msg=argv.join(" "))
+  }
+}
+
+///|
+test "`--json` names the commands that answer JSON without it" {
+  let index = answering().index()
+  assert_true(
+    index.contains("These answer JSON with or without it: `feed`, `export`."),
+    msg=index,
+  )
+}
+
+///|
+test "a `--json` declared by hand is a fault" {
+  assert_eq(made_faults([@help.Arg::flag("json", help="JSON.")]), [
+    "`--json` of `t` is declared by hand: it is the help library's shared flag, so remove the declaration and read it with `Help::json`",
+  ])
+}
+
+///|
+test "words: a text's empty line stays empty under its key" {
+  assert_eq(@help.words({ "log": "one\n\ntwo" }), "log:\n  one\n\n  two")
+}
