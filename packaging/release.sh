@@ -25,8 +25,8 @@
 #                             nothing, needs no secret. Refuses first, before
 #                             building, a moon.mod `description` the formula
 #                             cannot carry (described, below), and a
-#                             skills/<name>/SKILL.md whose description does
-#                             not begin `Use when` (for_agents)
+#                             skills/<name>/SKILL.md whose description fails
+#                             the prefix or length check in for_agents
 #   release.sh binary <vX.Y.Z[-pre]> <outdir>
 #                             build's binary alone, on any host moon runs on
 #                             (macOS arm64, Linux, Windows in Git Bash):
@@ -188,8 +188,8 @@ described() {
 # for_agents: answers (in $agent) the formula's lines marking the tool an
 # agent's, empty when it has no skill: `# audience: agent`, and `#
 # agent-when:` the skill's description on one line, its one home being
-# skills/<name>/SKILL.md's front matter. Refuses a skill whose description
-# does not begin with `Use when`.
+# skills/<name>/SKILL.md's front matter. It must start with `Use when`
+# and fit in 150 characters.
 for_agents() {
     agent=
     skill=skills/$NAME/SKILL.md
@@ -210,6 +210,11 @@ for_agents() {
         exit 1
         ;;
     esac
+    when_chars=$(printf '%s' "$when" | LC_ALL=C.UTF-8 wc -m)
+    if [ "$when_chars" -gt 150 ]; then
+        printf "release: %s's description is %d characters. Keep it to 150 and move details into the skill body.\n" "$skill" "$when_chars" >&2
+        exit 1
+    fi
     agent="  # audience: agent
   # agent-when: $when
 "
