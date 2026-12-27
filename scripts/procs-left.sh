@@ -1,6 +1,8 @@
 #!/bin/sh
-# End the processes a gate run started so they cannot keep writing to the
-# checkout after the gate ends, even if it ends by a signal.
+# tide-cli skeleton 54, 53cbcfd9a7cb19bd: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# The processes a gate run started that outlive it: gate.sh ends them all
+# before it returns, green, red or ended by a signal, so none writes into its
+# checkout after, a landing's worktree factorium removes as the gate ends.
 #
 #   procs-left.sh end <run> [<gate> [<spare>]]
 #                                     ends, at once, every process run <run>
@@ -21,7 +23,7 @@
 #
 # <run> is the gate's own scratch directory, exported as TIDE_CLI_SCRATCH
 # (scripts/scratch-left.sh run): every process the gate starts inherits it.
-# Processes can outlive the gate's session
+# What factorium ends with the gate's session is not all of them
 # (2026-12-18: a removed landing worktree of tide-xcode written 19 s after):
 # - a test's helper may start a process in a session of its own (setsid),
 #   and with it what that process builds;
@@ -120,7 +122,8 @@ end)
 watch)
     run=${2:?usage: procs-left.sh watch <run> <gate>}
     gate=${3:?usage: procs-left.sh watch <run> <gate>}
-    # Keep the watcher outside the gate's session so it survives its end.
+    # perl, which macOS and Linux have, for setsid(2): out of the gate's
+    # session, which factorium ends with the gate.
     perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or exit 1' \
         sh -c 'while kill -0 "$1" 2>/dev/null; do sleep 0.25; done
             i=0
