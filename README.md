@@ -27,4 +27,4 @@ An agent that works with the tool is sent to its help by [the skill](skills/simh
 
 ## Develop
 
-The `ringmaster` crew works in one directory on one branch. The director runs `./gate.sh` once before landing the pull request. Track remaining work in GitHub issues. See `tide-cli help all` for build instructions.
+The `ringmaster` crew works in one directory on one branch. The director runs `./gate.sh` once before pushing `main`. Track remaining work in GitHub issues. See `tide-cli help all` for build instructions.
