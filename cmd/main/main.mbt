@@ -100,7 +100,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "holder",
-            help="The process the simulator is leased to, whose end frees it; the parent of this one when not given.",
+            help="The process whose end frees the lease. Defaults to the parent process. In a pipeline, pass the PID of the script that uses the simulator (`--holder \"$$\"`).",
             value_name="PID",
             field=Optional(Whole),
           ),
@@ -165,7 +165,9 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Answers how many leases the pool holds at once, or sets it.
           #|
-          #|The limit is the pool's own, kept in its file; `{const:limit_default}` until set, from 1 to `{const:limit_most}`. A lease past it waits in the queue. Where factorium runs, its resource `simhangar` mirrors it, with as many slots, which `doctor` checks. With no `count` it reads and answers `{"limit": 2}`. With one it writes it, under the pool's lock, and answers `{"limit": 3, "changed": true, "undo": ["simhangar limit 2"]}`; setting the limit it has answers `"changed": false` and no `undo`. A lower limit takes no lease back: leases past it end as their holders release them.
+          #|All workers in a `ringmaster` crew that use this pool share one limit. The pool keeps it in its file, `{const:limit_default}` until set, from 1 to `{const:limit_most}`. A lease past it waits in the queue.
+          #|
+          #|With no `count` it reads and answers `{"limit": 2}`. With one it writes under the pool's lock and answers `{"limit": 3, "changed": true, "undo": ["simhangar limit 2"]}`. Setting the current limit answers `"changed": false` and no `undo`. Lowering the limit leaves existing leases in place until their holders release them.
         ),
         args=[
           @help.Arg::positional(
@@ -188,7 +190,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Says whether this Mac can run the pool: reads everything, changes nothing.
           #|
-          #|It checks that `xcrun simctl` runs, that an iOS runtime is installed, new enough (18.5) for a trim to outlast a reboot, that the pool's file reads, that each simulator it holds is still listed, that this Mac's own pasteboard answers (read by `pbpaste`, what it holds kept nowhere), and, where `factorium` is on `PATH`, that its resource `simhangar`, as `factorium settings --resource` declares it, has as many slots as the pool's limit (in a factorium worker, refused those settings, it is not checked). Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
+          #|It checks that `xcrun simctl` runs and lists an iOS runtime new enough for a trim to outlast a reboot (18.5 or later). It reads the pool's file and compares its simulators with those `simctl` lists. It also checks that this Mac's pasteboard answers `pbpaste` without keeping its contents. Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
         ),
       )
     Reap =>
@@ -235,10 +237,15 @@ fn manual() -> @help.Help[Command] {
     text=(
       #|`simhangar` keeps the iOS and iPadOS simulators agents test and draw in, on this Mac: each trimmed of the 204 system services nothing needs, a service turned on only for the lease that names it, and a pool that leases them out, one lease a simulator, as many at once as its limit.
       #|
-      #|It needs Xcode and an iOS runtime (`xcodebuild -downloadPlatform iOS`), nothing else. Run `simhangar doctor` first on a new host, and `simhangar <command> --help` before a command's first run. A script leases and releases so:
+      #|It needs Xcode and an iOS runtime (`xcodebuild -downloadPlatform iOS`), nothing else. Run `simhangar doctor` first on a new host, and `simhangar <command> --help` before a command's first run.
+      #|
+      #|In a `ringmaster` crew, run as the same user and keep the same `XDG_DATA_HOME` (or leave it unset) to share one pool. Each worker that needs a simulator runs `simhangar lease` and releases only the `udid` it gets. When the pool reaches `simhangar limit`, simhangar queues leases in order. `simhangar status` shows who is waiting.
+      #|
+      #|Keep the lease for the life of the script, even when `lease` runs in a pipeline.
       #|
       #|```sh
-      #|udid=$(simhangar lease --json --needs push | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
+      #|udid=$(simhangar lease --json --holder "$$" --needs push | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
+      #|[ -n "$udid" ] || exit 1
       #|trap 'simhangar release "$udid" >/dev/null' EXIT
       #|xcrun simctl install "$udid" MyApp.app
       #|```

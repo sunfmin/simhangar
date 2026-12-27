@@ -1,5 +1,7 @@
 #!/bin/sh
-# tide-cli skeleton 54, 16a0dbe6d32eecfc: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# Only when the owner asks for a release, run `packaging/release.sh cut vX.Y.Z`
+# at the commit to release. It pushes the tag and starts the release workflow
+# in sunfmin/homebrew-tap.
 # One version of the tool this repository builds. macOS arm64 (tide-cli's
 # ADR 0006): this repo builds it; sunfmin/homebrew-tap's release workflow,
 # run with `archs=arm64`, signs, notarizes and publishes it. Linux and
@@ -8,11 +10,6 @@
 # own with `release.sh binary` and publishes them as this repo's GitHub
 # release. The tool's name is the last part of moon.mod's `name`, so
 # tide-cli and every tool `tide-cli new` makes run this same script.
-# factorium.toml's [cut] runs `packaging/release.sh prepare
-# $FACTORIUM_VERSION` as its step and `wait` as its wait, off the host's
-# heavy queue, in one worktree at the base's tip, then factorium tags what
-# they left at HEAD (the tag the wait pushed, there already) and `brew
-# upgrade`s the formula.
 #
 #   release.sh build <vX.Y.Z[-pre]> <outdir>
 #                             on the toolchain scripts/moon-path names
@@ -51,9 +48,8 @@
 #                             view` is asked again until then, and a run with
 #                             a job GitHub never gave a runner, and none that
 #                             ran and failed, is dispatched again. Exits 75
-#                             (EX_TEMPFAIL), which factorium tries again by
-#                             itself, when the limit is up and all that was
-#                             wrong is that GitHub gave no runner: the last
+#                             (EX_TEMPFAIL) when time runs out solely because
+#                             GitHub gave no runner. In that case the last
 #                             run lacked one; or a job of it waits for one and
 #                             each that had one is green; or a run before it
 #                             lacked one, which took the time it needed, and
@@ -71,9 +67,7 @@
 #                             run goes on or is green, else takes the tag, and
 #                             its release, away. Publishes nothing from this
 #                             host
-#   release.sh cut <vX.Y.Z>   prepare, then wait, the limit counted from the
-#                             cut's start: a release by hand, or a
-#                             factorium.toml from before the two
+#   release.sh cut <vX.Y.Z>   prepare, then wait, both within one time limit
 #   release.sh publish <vX.Y.Z> <dir>
 #                             <dir>'s archives and their SHA256SUMS, written
 #                             there, as this repo's GitHub release <tag>:
@@ -309,9 +303,8 @@ tmp='' own_before='' pushed='' dispatched='' ended='' run='' before='' lost=''
 # finish: what the cut leaves when it ends. A run it asked for that has not
 # completed is cancelled first, looked for once more when it was not seen
 # yet (GitHub may have made it though `gh workflow run` failed), so it does
-# not go on to fail on a tag taken away; then a tag this cut pushed is taken
-# away, unless the cut is green (pushed cleared): that tag is the version's,
-# which factorium tags on the same commit, and its one push runs release.yml.
+# not go on to fail on a tag taken away. Only a failed cut removes the tag
+# it pushed (pushed is cleared on success).
 # The release that push made is deleted before its tag: GitHub turns a
 # release whose tag is gone into a draft, which the tap's mirror, seeing no
 # draft, waits on when the next cut pushes the tag again. A tag it could not
@@ -336,13 +329,8 @@ finish() {
     }
 }
 
-# stopped, on TERM, which factorium sends every process of the cut as its
-# limit is up or its daemon stops, KILL 2s later: too short to cancel a run
-# and take its tag away. So a run that goes on, or is green, is left with its
-# tag, and factorium waits for the version the tag names. With no such run,
-# none dispatched yet, one asked for that GitHub has not answered (2s cannot
-# look for it) or the last one red, nothing would publish the tag: the tag
-# goes first, then the release its push made, if it is there already.
+# On TERM leave a confirmed dispatch and its tag in place unless the run
+# failed. Otherwise remove the tag we pushed, then its release if present.
 stopped() {
     trap '' TERM
     if [ "$dispatched" = yes ] && [ "$ended" != red ]; then
@@ -362,9 +350,7 @@ stopped() {
     exit 143
 }
 
-# push_tag <tag>: origin has <tag> on HEAD. factorium's own tag step after
-# the cut accepts the tag on that same commit; a cut that fails takes it away
-# again (finish).
+# Push the tag on HEAD or verify it already names that commit.
 push_tag() {
     head=$(git rev-parse HEAD)
     # An annotated tag's peeled line (^{}) comes after it: the last line is the commit.
@@ -495,19 +481,13 @@ none_failed() {
     ! echo "$1" | grep -Eqv ' (unstarted|skipped|success|null)$'
 }
 
-# no_room: the cut gives up only because GitHub gave it no runner. On 75
-# (EX_TEMPFAIL) factorium tries the cut again, for hours before anyone hears
-# of it, so no other failure ends here.
+# Reserve exit 75 (EX_TEMPFAIL) for a shortage of GitHub runners.
 no_room() {
     echo "release: GitHub had no runner for $NAME $tag in ${limit}s: nothing to mend, cut it again later (exit 75)" >&2
     exit 75
 }
 
-# Every command but publish builds, or (moon) names the toolchain: it is
-# resolved first, so each program the script runs after, `date` among them,
-# is found on the PATH it leaves.
-# Of where `prepare` leaves its mark for `wait`: the tag and the commit it
-# built, in the tree both run in (factorium gives each its own TMPDIR).
+# `wait` checks the tag and commit that `prepare` built in this checkout.
 MARK=_build/cut/of
 
 # prepare: the host's part of the cut, a build at the tag's version, so a tag

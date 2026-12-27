@@ -470,8 +470,8 @@ async fn reap(after : Int32) -> @core.Answer {
 }
 
 ///|
-/// What is wrong on this Mac for the pool, each with its fix: the pool's
-/// file, `simctl`, the pasteboard and factorium read here, judged by `@core.diagnose`.
+/// Reads the pool file, the simulators and runtimes listed by `simctl`,
+/// and the Mac's pasteboard for `@core.diagnose`.
 async fn doctor() -> @core.Answer {
   let pool = Ok(read_pool()) catch {
     Unreadable(why) => Err(why)
@@ -479,41 +479,5 @@ async fn doctor() -> @core.Answer {
   }
   let simctl = Ok((runtimes(), listed())) catch { Failed(why) => Err(why) }
   let pasteboard = pasteboard_down() catch { Failed(why) => Some(why) }
-  Doctor(findings=@core.diagnose(pool, simctl, pasteboard, factorium_slots()))
-}
-
-///|
-/// The slots of factorium's resource `simhangar`, as `factorium settings
-/// --resource` declares it: that answers every resource declared, at once,
-/// where `factorium doctor`'s `resources` is its heavy queue's, which learns
-/// of one only later.
-async fn factorium_slots() -> @core.Declared {
-  let asked = "factorium settings --resource \{@core.resource}"
-  let (code, out, err) = run("/bin/sh", [
-    "-c",
-    "command -v factorium >/dev/null || exit 127; \{asked}",
-  ]) catch {
-    Failed(why) => return Unknown(why)
-  }
-  if code == 127 {
-    return Absent
-  }
-  let json = @json.parse(out) catch {
-    error =>
-      return Unknown(
-        "`\{asked}` answered no JSON (\{code}): \{err.trim()} \{error}",
-      )
-  }
-  match json {
-    Object({ "error": Object({ "code": String("guarded"), .. }), .. }) => Absent
-    Object({ "resources": Object(resources), .. }) if code == 0 =>
-      match resources.get(@core.resource) {
-        None => Slots(None)
-        Some(Object({ "slots": Number(slots, ..), .. })) =>
-          Slots(Some(slots.to_int()))
-        Some(_) =>
-          Unknown("factorium's resource `\{@core.resource}` has no slots")
-      }
-    _ => Unknown("`\{asked}` answered no `resources` (\{code}): \{out.trim()}")
-  }
+  Doctor(findings=@core.diagnose(pool, simctl, pasteboard))
 }

@@ -27,4 +27,4 @@ An agent that works with the tool is sent to its help by [the skill](skills/simh
 
 ## Develop
 
-`./gate.sh` is the definition of "may land": the same for a person and for factorium. How the tool is built is `tide-cli help all`.
+The `ringmaster` crew works in one directory on one branch. The director runs `./gate.sh` once before landing the pull request. Track remaining work in GitHub issues. See `tide-cli help all` for build instructions.

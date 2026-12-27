@@ -8,41 +8,27 @@ fn runtimes_of(versions : Array[String]) -> Array[@core.Runtime] {
 }
 
 ///|
-/// What `diagnose` finds, each finding's text alone.
-fn found(
-  pool : Result[@core.Pool, String],
-  simctl : Result[(Array[@core.Runtime], Array[@core.Listed]), String],
-  declared : @core.Declared,
-) -> Array[String] {
-  @core.diagnose(pool, simctl, None, declared)
+/// Findings for the iOS runtimes installed on an otherwise healthy Mac.
+fn found(versions : Array[String]) -> Array[String] {
+  @core.diagnose(Ok(@core.Pool::empty()), Ok((runtimes_of(versions), [])), None)
   .iter()
   .map(finding => finding.finding)
   .collect()
 }
 
 ///|
-test "a Mac whose newest runtime keeps services off, and factorium mirrors the limit, has no finding" {
-  let empty = @core.Pool::empty()
-  let limit = empty.limit.get()
-  assert_eq(
-    found(
-      Ok(empty),
-      Ok((runtimes_of(["18-5", "17-4"]), [])),
-      Slots(Some(limit)),
-    ),
-    [],
-  )
-  assert_eq(found(Ok(empty), Ok((runtimes_of(["27-2"]), [])), Absent), [])
+test "a Mac whose newest runtime keeps services off has no finding" {
+  assert_eq(found(["18-5", "17-4"]), [])
+  assert_eq(found(["27-2"]), [])
 }
 
 ///|
 test "a newest runtime before 18.5, or none, is found with how to install one" {
-  let empty = @core.Pool::empty()
-  assert_eq(found(Ok(empty), Ok((runtimes_of(["18-4", "17-0"]), [])), Absent), [
+  assert_eq(found(["18-4", "17-0"]), [
     "the newest iOS runtime, `com.apple.CoreSimulator.SimRuntime.iOS-18-4`, keeps no service off past a reboot (18.5 is the first that does)",
   ])
-  assert_eq(found(Ok(empty), Ok((runtimes_of(["18"]), [])), Absent).length(), 1)
-  let none = @core.diagnose(Ok(empty), Ok(([], [])), None, Absent)
+  assert_eq(found(["18"]).length(), 1)
+  let none = @core.diagnose(Ok(@core.Pool::empty()), Ok(([], [])), None)
   assert_eq(none.length(), 1)
   assert_eq(none[0].finding, "no iOS simulator runtime is installed")
   assert_eq(none[0].fix, "install one: `xcodebuild -downloadPlatform iOS`")
@@ -64,7 +50,6 @@ test "a stray simulator and one the pool holds that simctl lost are each found b
     Ok(pool.pool),
     Ok((runtimes_of(["27-2"]), [stray, { ..stray, udid: "O", name: "mine", }])),
     None,
-    Absent,
   )
   assert_eq(findings.iter().map(finding => finding.finding).collect(), [
     "`xcrun simctl` lists S, named by a pool of simhangar, and this pool does not hold it: another data directory's pool, or one this pool lost",
@@ -77,40 +62,21 @@ test "a stray simulator and one the pool holds that simctl lost are each found b
 }
 
 ///|
-test "an unreadable pool and a failing simctl are found with their fixes, the limit read as the default" {
+test "an unreadable pool and a failing simctl are found with their fixes" {
   let findings = @core.diagnose(
     Err("pool.json: broken"),
     Err("xcrun simctl: no Xcode"),
     None,
-    Slots(None),
   )
   assert_eq(findings.iter().map(finding => finding.finding).collect(), [
-    "pool.json: broken", "xcrun simctl: no Xcode", "factorium declares no resource `simhangar`, which mirrors the pool's limit of 2",
+    "pool.json: broken", "xcrun simctl: no Xcode",
   ])
+  assert_eq(
+    findings[0].fix,
+    "run `brew upgrade sunfmin/tap/simhangar`; if the newest does not read it either, delete the file while no lease runs",
+  )
   assert_eq(
     findings[1].fix,
     "install Xcode, and select it: `sudo xcode-select -s /Applications/Xcode.app`",
   )
-  assert_eq(
-    findings[2].fix,
-    "factorium settings --resource simhangar --slots 2 --note 'the pool of simhangar'",
-  )
-}
-
-///|
-test "factorium's slots that differ from the limit, or an answer that did not read, are found" {
-  let three = pool(3).pool
-  let simctl = Ok((runtimes_of(["27-2"]), []))
-  let differ = @core.diagnose(Ok(three), simctl, None, Slots(Some(1)))
-  assert_eq(differ.iter().map(finding => finding.finding).collect(), [
-    "factorium's resource `simhangar` has 1 slots, and the pool's limit is 3",
-  ])
-  assert_eq(
-    differ[0].fix,
-    "factorium settings --resource simhangar --slots 3, or `simhangar limit 1`",
-  )
-  assert_eq(found(Ok(three), simctl, Unknown("no JSON")), [
-    "factorium's resources could not be read: no JSON",
-  ])
-  assert_eq(found(Ok(three), simctl, Slots(Some(3))), [])
 }
