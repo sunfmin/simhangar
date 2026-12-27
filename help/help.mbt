@@ -1,4 +1,4 @@
-// tide-cli skeleton 54, 96605629fb289daf: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 58, 391d8833a980093c: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// A tool's command, its help written on its own type: the enum of a tool's
@@ -558,24 +558,26 @@ fn[C] Help::groups(self : Help[C]) -> Array[String] {
 }
 
 ///|
-/// One command's page under a heading of level `under`.
+/// One command's page under a heading of level `under`. Its usage counts the
+/// arguments every command shares; its list holds them only when `shared`.
 fn[C] Help::command_page(
   self : Help[C],
   command : CommandHelp,
   under : Int32,
   faults : Array[String],
+  shared~ : Bool,
 ) -> String {
   let title = "\{self.name} \{command.name}"
   let at = "`\{title}`"
-  let args = command.args.copy()
-  args.push_iter(self.args.iter())
+  let args = [..command.args, ..self.args]
+  let listed = if shared { args } else { command.args }
   let text = if command.stream {
     command.text.trim_end(chars="\n ").to_owned() + "\n\n" + stream_text
   } else {
     command.text
   }
   heading(under, at) +
-  self.body(at, text, usage(title, args, false), args, under, faults)
+  self.body(at, text, usage(title, args, false), listed, under, faults)
 }
 
 ///|
@@ -633,12 +635,18 @@ fn[C] Help::indexed(self : Help[C], faults : Array[String]) -> String {
 }
 
 ///|
-/// The whole manual and its faults.
+/// The whole manual and its faults. The shared arguments are listed on the
+/// tool's own page alone, and a line before the commands says each takes them.
 fn[C] Help::whole(self : Help[C], faults : Array[String]) -> String {
   let manual = StringBuilder()
   manual.write_string(self.own(page, faults))
   if !self.commands.is_empty() {
     manual.write_string("\n## Commands\n")
+    if !self.args.is_empty() {
+      manual.write_string(
+        "\nEach command takes the arguments of `\{self.name}` above too; they are not repeated under it.\n",
+      )
+    }
   }
   for group in self.groups() {
     manual.write_string("\n### \{group}\n")
@@ -646,7 +654,7 @@ fn[C] Help::whole(self : Help[C], faults : Array[String]) -> String {
       if command.1.group == group {
         manual.write_string("\n")
         manual.write_string(
-          self.command_page(command.1, command_level + 1, faults),
+          self.command_page(command.1, command_level + 1, faults, shared=false),
         )
       }
     }
@@ -685,7 +693,8 @@ pub fn[C] Help::index(self : Help[C]) -> String raise Faults {
 
 ///|
 /// The whole manual, what `<binary> help all` answers: the tool's own page,
-/// then every command under its group, then every topic.
+/// then every command under its group, then every topic. The tool's
+/// arguments, which every command takes, are listed on its own page alone.
 pub fn[C] Help::manual(self : Help[C]) -> String raise Faults {
   let faults = []
   let manual = self.whole(faults)
@@ -693,8 +702,9 @@ pub fn[C] Help::manual(self : Help[C]) -> String raise Faults {
 }
 
 ///|
-/// One command's page, what `<binary> <command> --help` answers. A command
-/// that does not exist is a fault naming those that do.
+/// One command's page, what `<binary> <command> --help` answers: it is read
+/// alone, so it lists the tool's arguments after its own. A command that
+/// does not exist is a fault naming those that do.
 pub fn[C] Help::command_help(
   self : Help[C],
   name : String,
@@ -705,7 +715,7 @@ pub fn[C] Help::command_help(
     ])
   }
   let faults = []
-  let page = self.command_page(self.commands[i].1, page, faults)
+  let page = self.command_page(self.commands[i].1, page, faults, shared=true)
   answered(faults, page)
 }
 
